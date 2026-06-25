@@ -62,4 +62,128 @@ After DHO800 works reliably:
 - Test other RIGOL DS/MSO series if hardware is available.
 - Keep compatibility data in `docs/compatibility_matrix.md`.
 
+## Next Five-Task Execution Plan
+
+Each task should follow the same working loop:
+
+```text
+design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
+```
+
+Hardware smoke tests are manual/opt-in and should be run only when a DHO804D is connected and the user confirms it is ready.
+
+### Task 1/5 - Connection Targeting And Discovery
+
+Goal: make connection selection safer before adding more tool actions.
+
+- Add explicit serial filtering for USB targets where practical.
+- Make `scope_list` return richer USB resource information when available.
+- Avoid silently selecting the wrong instrument in multi-scope setups.
+- Keep the existing compatibility wrapper behavior intact.
+
+Tests:
+
+- Fake VISA/resource-list tests for multiple resources.
+- Handler tests for resource and serial targeting behavior.
+- `py_compile` and `unittest`.
+
+Hardware validation:
+
+- USB/VISA `scope_list`.
+- `scope_identify` with default resource.
+- `scope_identify` with explicit resource and/or serial.
+- Confirm `*IDN?` returns the expected DHO804D serial.
+
+### Task 2/5 - Configuration Tools
+
+Goal: expose safe MCP tools for common oscilloscope setup.
+
+- Add `scope_configure_channel`.
+- Add `scope_configure_timebase`.
+- Add `scope_configure_trigger`.
+- Add `scope_configure_acquisition`.
+- Read back settings after configuration where practical.
+- Check the instrument error queue after configuration batches.
+
+Tests:
+
+- Fake transport command-sequence tests.
+- Error-queue tests for successful and failing configurations.
+- Handler response-shape tests.
+- `py_compile` and `unittest`.
+
+Hardware validation:
+
+- Configure CH1 scale/coupling/offset and read back.
+- Configure timebase and read back.
+- Configure edge trigger source/level/slope and read back.
+- Configure acquisition type/depth conservatively and read back.
+
+### Task 3/5 - Screenshot And Capture Tool Polishing
+
+Goal: make visual evidence capture predictable and useful.
+
+- Add or defer a standalone `scope_screenshot` tool with a clear decision recorded.
+- Keep `scope_acquire_screen` returning both `preview_image` and `screen_image` when available.
+- Document screenshot methods: `auto`, `display_png`, `display`, `save_image_png`.
+- Ensure screenshot failure does not break waveform capture unless explicitly requested.
+- Keep exact-length IEEE 488.2 binary block reads as the default.
+
+Tests:
+
+- Fake transport screenshot success/fallback/failure tests.
+- Capture report metadata tests for screenshot method and failure behavior.
+- `py_compile` and `unittest`.
+
+Hardware validation:
+
+- `scope_acquire_screen` with default screenshot method.
+- `scope_acquire_screen` with `display_png`.
+- Confirm `screen.png` is valid PNG and the instrument responds to `*IDN?` after capture.
+
+### Task 4/5 - LAN TCP SCPI Validation
+
+Goal: make LAN a real first-class transport rather than only a planned path.
+
+- Confirm DHO804D raw socket SCPI port and required instrument settings.
+- Validate `TCPTransport` query behavior against real hardware.
+- Validate binary block reads over LAN.
+- Keep LAN host/port explicit; do not add complex discovery yet.
+
+Tests:
+
+- Fake TCP server tests for query and binary block reads.
+- Timeout/terminator behavior tests.
+- Handler tests using LAN target dictionaries.
+- `py_compile` and `unittest`.
+
+Hardware validation:
+
+- LAN `*IDN?`.
+- LAN `scope_status`.
+- LAN `scope_acquire_screen`.
+- LAN screenshot capture if supported over raw socket.
+
+### Task 5/5 - Skill, Examples, And Release Preparation
+
+Goal: make the project understandable and close to a clean public snapshot.
+
+- Update `skill/scope-mcp/SKILL.md` to match implemented tools exactly.
+- Add README quickstart for USB and LAN.
+- Add MCP client config examples.
+- Add example capture report structure without committing generated large captures.
+- Add or verify Apache-2.0 license files.
+- Review `.private/`, vendor docs, generated captures, and commercial notes so they remain outside the public repository.
+
+Tests:
+
+- Full no-hardware unittest run.
+- Basic package import/entrypoint checks.
+- Optional MCP server startup check if the MCP extra is installed.
+
+Hardware validation:
+
+- One final USB/VISA smoke test on DHO804D.
+- LAN smoke test if LAN has been validated in Task 4.
+
 

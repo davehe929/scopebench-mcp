@@ -74,8 +74,45 @@ Current code fixes the host-side issue by reading exactly the advertised IEEE 48
 
 ## Next Work
 
-- Confirm LAN raw socket port and behavior on real hardware.
-- Add channel/timebase/trigger/acquisition configuration tools.
-- Decide when to add a standalone `scope_screenshot` tool.
-- Keep improving the skill after MCP tool names and response shapes stabilize.
-- Before public release, ensure vendor manuals and private/commercial notes remain outside the public repository.
+Resume from the "Next Five-Task Execution Plan" in `docs/roadmap.md`.
+
+Start with:
+
+```text
+Task 1/5 - Connection Targeting And Discovery
+```
+
+Working loop for each task:
+
+```text
+design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
+```
+
+Task 1/5 should make connection selection safer before adding more tool actions:
+
+- Add explicit serial filtering for USB targets where practical.
+- Make `scope_list` return richer USB resource information when available.
+- Avoid silently selecting the wrong instrument in multi-scope setups.
+- Keep the existing compatibility wrapper behavior intact.
+
+Task 1/5 test expectations:
+
+- Fake VISA/resource-list tests for multiple resources.
+- Handler tests for resource and serial targeting behavior.
+- `py_compile` and `unittest`.
+
+Task 1/5 hardware validation:
+
+- USB/VISA `scope_list`.
+- `scope_identify` with default resource.
+- `scope_identify` with explicit resource and/or serial.
+- Confirm `*IDN?` returns the expected DHO804D serial.
+
+After Task 1/5, continue with:
+
+1. Configuration tools.
+2. Screenshot and capture tool polishing.
+3. LAN TCP SCPI validation.
+4. Skill, examples, and release preparation.
+
+Before public release, ensure vendor manuals, generated captures, private planning, and commercial notes remain outside the public repository.
