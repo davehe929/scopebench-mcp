@@ -32,6 +32,8 @@ List discoverable scopes. For LAN v0, this may only validate configured hosts. F
 
 Return all candidate resources rather than picking the first RIGOL instrument. Include raw resource strings and parsed serial numbers when available so users can target a specific scope.
 
+For LAN v0, return configured host/port targets with `verified: false` unless the tool actually opens a connection. This prevents callers from mistaking a configured LAN target for a tested connection.
+
 ### `scope_identify`
 
 Return `*IDN?` parsed into vendor, model, serial, firmware, and raw string.

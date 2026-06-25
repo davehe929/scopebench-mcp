@@ -14,6 +14,7 @@ from scope_mcp.tool_handlers import (
     parse_idn,
     scope_acquire_screen,
     scope_identify,
+    scope_list,
     scope_status,
 )
 
@@ -49,6 +50,28 @@ class ToolHandlerTests(unittest.TestCase):
         )
         self.assertEqual(result["instrument"]["model"], "DHO804D")
         self.assertEqual(result["resource"], "FAKE::DHO804D::INSTR")
+
+    def test_scope_list_lan_returns_unverified_configured_target(self) -> None:
+        result = scope_list(transport="lan", host="192.0.2.10", port=5555)
+        self.assertFalse(result["verified"])
+        self.assertEqual(
+            result["note"],
+            "LAN scope_list returns configured targets only; it does not open or verify the connection in v0.",
+        )
+        self.assertEqual(
+            result["resources"],
+            [{"host": "192.0.2.10", "port": 5555, "verified": False}],
+        )
+
+    def test_scope_list_lan_without_host_is_unverified_error(self) -> None:
+        result = scope_list(transport="lan")
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["resources"], [])
+        self.assertIn("requires an explicit host", result["error"])
+
+    def test_fake_transport_reports_unexpected_query(self) -> None:
+        with self.assertRaisesRegex(KeyError, "unexpected query"):
+            FakeTransport().query(":UNKNOWN?")
 
     def test_scope_status_returns_channel_status(self) -> None:
         result = scope_status(

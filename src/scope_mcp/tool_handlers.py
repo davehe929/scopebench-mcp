@@ -52,11 +52,14 @@ def scope_list(
             return {
                 "transport": "lan",
                 "resources": [],
+                "verified": False,
                 "error": "LAN listing requires an explicit host for v0.",
             }
         return {
             "transport": "lan",
-            "resources": [{"host": host, "port": port}],
+            "resources": [{"host": host, "port": port, "verified": False}],
+            "verified": False,
+            "note": "LAN scope_list returns configured targets only; it does not open or verify the connection in v0.",
         }
     raise ValueError(f"Unsupported transport: {transport}")
 

@@ -34,6 +34,8 @@ class FakeTransport(BaseTransport):
     def query(self, command: str, size: int = 4096) -> str:
         command = command.strip()
         self.commands.append(command)
+        if command not in self.responses:
+            raise KeyError(f"FakeTransport: unexpected query {command!r}")
         return self.responses[command]
 
     def read_binary_block(self) -> bytes:

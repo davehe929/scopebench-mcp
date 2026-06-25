@@ -181,7 +181,8 @@ Decision:
 Recommended dependency constraint for the stable line:
 
 ```toml
-dependencies = [
+[project.optional-dependencies]
+mcp = [
   "mcp[cli]>=1.27,<2",
 ]
 ```
@@ -309,7 +310,7 @@ Hardware tests should never be required for normal CI.
 
 ### Part 4/5 - MCP MVP
 
-- Add official MCP Python SDK dependency.
+- Add official MCP Python SDK dependency as an optional `mcp` extra.
 - Expose `scope_list`, `scope_identify`, `scope_status`, and `scope_acquire_screen`.
 - Test MCP tool handlers through fake transport without hardware.
 - Keep pure Python tool handlers separate from the MCP SDK wrapper so core behavior can be tested without the SDK installed.
@@ -363,7 +364,7 @@ Hardware tests should never be required for normal CI.
 
 ### M4 - MCP MVP
 
-- Add official MCP Python SDK dependency.
+- Add official MCP Python SDK dependency as an optional extra so driver/transport users can install the core package without MCP SDK.
 - Implement `mcp_server.py`.
 - Expose `scope_list`, `scope_identify`, `scope_status`, and `scope_acquire_screen`.
 - Add explicit connection targeting by resource, host/port, and serial where applicable.
@@ -371,6 +372,7 @@ Hardware tests should never be required for normal CI.
 - Ensure all tool outputs are JSON-friendly.
 - Ensure large data is written to files.
 - Add example MCP client configuration.
+- Keep session pooling or persistent connection reuse as a post-MVP optimization; MVP tools may open and close a connection per call.
 
 ### M5 - Skill MVP
 
