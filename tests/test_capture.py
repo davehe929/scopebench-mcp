@@ -7,25 +7,35 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from scope_mcp.capture import write_waveform_csv
+import json
+
+from scope_mcp.capture import (
+    render_waveform_preview_png,
+    write_capture_report,
+    write_waveform_csv,
+)
 from scope_mcp.models import Waveform
+
+
+def make_waveform() -> Waveform:
+    return Waveform(
+        resource="USB0::TEST::INSTR",
+        channel=1,
+        preamble="0,0,4,0,0.001,0,0,0.1,0,0",
+        x_increment_s=0.001,
+        time_span_s=0.003,
+        min_v=0.0,
+        max_v=0.3,
+        vpp_v=0.3,
+        mean_v=0.15,
+        raw=[0, 1, 2, 3],
+        volts=[0.0, 0.1, 0.2, 0.3],
+    )
 
 
 class CaptureTests(unittest.TestCase):
     def test_write_waveform_csv(self) -> None:
-        waveform = Waveform(
-            resource="USB0::TEST::INSTR",
-            channel=1,
-            preamble="0,0,2,0,0.001,0,0,0.1,0,0",
-            x_increment_s=0.001,
-            time_span_s=0.001,
-            min_v=0.0,
-            max_v=0.1,
-            vpp_v=0.1,
-            mean_v=0.05,
-            raw=[0, 1],
-            volts=[0.0, 0.1],
-        )
+        waveform = make_waveform()
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "waveform.csv"
             write_waveform_csv(path, waveform)
@@ -35,8 +45,55 @@ class CaptureTests(unittest.TestCase):
                     "index,time_s,raw,voltage_v",
                     "0,0.0,0,0.0",
                     "1,0.001,1,0.1",
+                    "2,0.002,2,0.2",
+                    "3,0.003,3,0.3",
                 ],
             )
+
+    def test_render_waveform_preview_png(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "preview.png"
+            render_waveform_preview_png(path, make_waveform(), width=120, height=80)
+            data = path.read_bytes()
+            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertIn(b"IHDR", data)
+            self.assertIn(b"IDAT", data)
+
+    def test_write_capture_report_outputs_evidence_package(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report = write_capture_report(
+                Path(tmpdir),
+                make_waveform(),
+                capture_name="test_capture",
+                instrument={
+                    "vendor": "RIGOL TECHNOLOGIES",
+                    "model": "DHO804D",
+                    "serial": "SN",
+                    "firmware": "FW",
+                },
+                status={"trigger_status": "RUN"},
+            )
+            directory = Path(tmpdir) / "test_capture"
+            metadata_path = directory / "metadata.json"
+            csv_path = directory / "waveform.csv"
+            preview_path = directory / "preview.png"
+
+            self.assertEqual(report.points, 4)
+            self.assertEqual(report.summary["vpp_v"], 0.3)
+            self.assertEqual(Path(report.files.metadata), metadata_path)
+            self.assertTrue(metadata_path.exists())
+            self.assertTrue(csv_path.exists())
+            self.assertTrue(preview_path.exists())
+
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["schema_version"], 1)
+            self.assertEqual(metadata["instrument"]["model"], "DHO804D")
+            self.assertEqual(metadata["status"]["trigger_status"], "RUN")
+            self.assertEqual(metadata["source"]["channel"], 1)
+            self.assertEqual(metadata["waveform"]["points"], 4)
+            self.assertEqual(metadata["summary"]["mean_v"], 0.15)
+            self.assertEqual(metadata["files"]["waveform_csv"], str(csv_path))
+            self.assertEqual(metadata["files"]["preview_image"], str(preview_path))
 
 
 if __name__ == "__main__":

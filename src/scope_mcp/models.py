@@ -18,3 +18,21 @@ class Waveform:
     mean_v: float
     raw: list[int]
     volts: list[float]
+
+
+@dataclass
+class CaptureFiles:
+    directory: str
+    metadata: str
+    waveform_csv: str
+    preview_image: str
+
+
+@dataclass
+class CaptureReport:
+    channel: int
+    points: int
+    time_span_s: float
+    x_increment_s: float
+    summary: dict[str, float]
+    files: CaptureFiles
