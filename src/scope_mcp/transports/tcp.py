@@ -86,7 +86,7 @@ class TCPTransport(BaseTransport):
             self.write(command)
             return self._read_line(size).decode("ascii", errors="replace").strip()
 
-    def read_binary_block(self) -> bytes:
+    def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         with self.locked():
             first = self._read_exact(2)
             if not first.startswith(b"#"):
@@ -101,7 +101,7 @@ class TCPTransport(BaseTransport):
             payload_len = int(length_bytes.decode("ascii"))
             payload = self._read_exact(payload_len)
 
-            terminator = self._read_optional_terminator()
+            terminator = self._read_optional_terminator() if consume_terminator else b""
             if terminator not in (b"", b"\n"):
                 return payload + terminator
             return payload

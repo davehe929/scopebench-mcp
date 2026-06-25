@@ -137,7 +137,7 @@ class VisaTransport(BaseTransport):
             data, _ = self._read_with_status(size)
             return data.decode("ascii", errors="replace").strip()
 
-    def read_binary_block(self) -> bytes:
+    def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         with self.locked():
             first, status = self._read_with_status(2)
             if len(first) < 2:
@@ -169,8 +169,9 @@ class VisaTransport(BaseTransport):
                 chunks.append(chunk)
                 received += len(chunk)
 
-            try:
-                self._read_with_status(1)
-            except VisaError:
-                pass
+            if consume_terminator:
+                try:
+                    self._read_with_status(1)
+                except VisaError:
+                    pass
             return b"".join(chunks)

@@ -56,5 +56,5 @@ class BaseTransport(ABC):
         """Write a command and read a text response."""
 
     @abstractmethod
-    def read_binary_block(self) -> bytes:
+    def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         """Read an IEEE 488.2 binary block."""

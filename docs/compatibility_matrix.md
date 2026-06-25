@@ -53,3 +53,18 @@ vpp_v: about 0.30209
 mean_v: about 0.14605
 ```
 
+### 2026-06-26 - DHO804D USB/VISA Screenshot Probes
+
+Validated direct screenshot commands over USB/VISA after discovering that binary block reads must not consume an extra trailing byte by default.
+
+Successful commands:
+
+- `:SAVE:IMAGe:FORMat PNG` followed by `:SAVE:IMAGe:DATA?`
+- `:DISPlay:DATA?`
+
+Both returned valid PNG image payloads with 1024 x 600 screen captures when the host read exactly the advertised IEEE 488.2 binary block payload length.
+
+Important note:
+
+Earlier tests that attempted to read one extra byte after the PNG payload caused the DHO804D `RIGOL_SCOPE` application to crash/restart. This is treated as a host-side binary block reader bug in `scope-mcp`, with a possible instrument-side robustness issue. The transport now defaults to exact-length payload reads.
+

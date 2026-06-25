@@ -38,6 +38,6 @@ class FakeTransport(BaseTransport):
             raise KeyError(f"FakeTransport: unexpected query {command!r}")
         return self.responses[command]
 
-    def read_binary_block(self) -> bytes:
+    def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         self.commands.append("<BINARY_BLOCK>")
         return self.binary_payload

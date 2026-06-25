@@ -48,6 +48,8 @@ Transport and driver operations must be serialized per physical instrument. A si
 
 SCPI transport success is not the same as instrument command success. Configuration sequences should check the instrument error queue with `:SYSTem:ERRor?` after command batches where practical. New sessions should clear stale status with `*CLS` only when doing so is safe for the operation and documented by the caller.
 
+IEEE 488.2 binary block reads should consume exactly the advertised payload length by default. Do not read an extra trailing terminator byte unless a caller explicitly requests it. Some instruments and transports do not provide a trailing newline after binary payloads, and an extra read can stall or destabilize the instrument-side USBTMC state.
+
 ## Package Shape
 
 Target module layout:
@@ -117,7 +119,8 @@ Use a two-path strategy:
 
 1. Direct scope screenshot when supported.
    - Prefer an instrument SCPI screenshot command if the DHO800 command is verified.
-   - Candidate command: `:DISPlay:DATA?`, expected to return a binary image block on DHO800-style instruments, but this must be verified against the RIGOL programming guide and hardware.
+   - Candidate commands: `:SAVE:IMAGe:FORMat PNG` followed by `:SAVE:IMAGe:DATA?`, or `:DISPlay:DATA?`.
+   - On DHO804D firmware `00.01.05`, both tested paths returned valid 1024 x 600 PNG data over USB/VISA when the host read exactly the advertised binary block payload length.
    - This best preserves the physical screen, graticule, cursors, annotations, and current UI state.
 
 2. Local rendered preview as fallback.
@@ -125,7 +128,7 @@ Use a two-path strategy:
    - This is fast, portable, and good enough for many AI/human review workflows.
    - Keep rendering dependencies modest. A first implementation can use a small pure-Python or lightweight plotting path; avoid making matplotlib mandatory for the driver layer.
 
-MVP decision: implement the capture report so it always has an image path. Start with local rendered preview if direct screenshot SCPI is not yet verified, then add true scope screenshots after command verification.
+MVP decision: implement the capture report so it always has an image path. Start with local rendered preview as the safe default. Add true scope screenshots behind an explicit option after the command path is wrapped in tests and exact-length binary block reads.
 
 ## USB Transport Decision
 
@@ -341,7 +344,7 @@ Part 5 documentation should include what is implemented now and what still requi
 - Create a transport-independent RIGOL DHO driver in `drivers/rigol_dho.py`.
 - Define a shared transport interface with `open`, `close`, `write`, `read`, `query`, and `read_binary_block`.
 - Add per-connection locking for SCPI transactions.
-- Add binary-block header validation and clear truncation errors.
+- Add binary-block header validation, exact-length payload reads, and clear truncation errors.
 - Keep `rigol_dho804d_visa.py` as compatibility wrapper.
 - Preserve existing helper CLI behavior.
 - Add basic instrument error-queue checks after configuration command batches.
@@ -396,7 +399,7 @@ Part 5 documentation should include what is implemented now and what still requi
 ## Open Questions To Verify
 
 - Exact DHO800 LAN SCPI raw socket port and any required setting on the instrument.
-- Exact DHO800 SCPI command for screen image capture and returned image format; verify `:DISPlay:DATA?`.
+- Best default DHO800 SCPI command for screen image capture. `:SAVE:IMAGe:DATA?` and `:DISPlay:DATA?` both returned PNG on DHO804D firmware `00.01.05`; choose default behavior after adding screenshot support.
 - Whether Linux USBTMC should be implemented before or after first public release.
 - Whether local preview rendering should use a tiny custom renderer or optional plotting dependency.
 - Whether MCP stdio, Streamable HTTP, or both should be documented first for target users.

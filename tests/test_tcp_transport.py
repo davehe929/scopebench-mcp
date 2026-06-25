@@ -50,13 +50,25 @@ class TCPTransportTests(unittest.TestCase):
         self.assertEqual(response, "RIGOL TECHNOLOGIES,DHO804D,SN,FW")
         self.assertEqual(seen, [b"*IDN?\n"])
 
-    def test_read_binary_block_with_newline_terminator(self) -> None:
+    def test_read_binary_block_ignores_newline_terminator_by_default(self) -> None:
+        def handler(conn: socket.socket) -> None:
+            conn.sendall(b"#14abcd\n")
+            time.sleep(0.1)
+
+        host, port = run_one_shot_server(handler)
+        with TCPTransport(host, port, timeout_s=1.0) as transport:
+            self.assertEqual(transport.read_binary_block(), b"abcd")
+
+    def test_read_binary_block_can_consume_newline_terminator_when_requested(self) -> None:
         def handler(conn: socket.socket) -> None:
             conn.sendall(b"#14abcd\n")
 
         host, port = run_one_shot_server(handler)
         with TCPTransport(host, port, timeout_s=1.0) as transport:
-            self.assertEqual(transport.read_binary_block(), b"abcd")
+            self.assertEqual(
+                transport.read_binary_block(consume_terminator=True),
+                b"abcd",
+            )
 
     def test_read_binary_block_does_not_wait_full_timeout_for_missing_terminator(self) -> None:
         def handler(conn: socket.socket) -> None:
