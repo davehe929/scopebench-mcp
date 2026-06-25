@@ -37,6 +37,16 @@ Expected capture files:
 - `captures\hardware_smoke_usb_ch1\metadata.json`
 - `captures\hardware_smoke_usb_ch1\waveform.csv`
 - `captures\hardware_smoke_usb_ch1\preview.png`
+- `captures\hardware_smoke_usb_ch1\screen.png` when direct screenshot succeeds
+
+To explicitly test the default DHO800 screen-image path:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1_display_png', include_screenshot=True, screenshot_method='display_png'))"
+```
+
+After this test, run `scope_identify` or `*IDN?` again to confirm the instrument remains responsive.
 
 ## LAN TCP SCPI
 

@@ -74,3 +74,41 @@ Important note:
 
 Earlier tests that attempted to read one extra byte after the PNG payload caused the DHO804D `RIGOL_SCOPE` application to crash/restart. This is treated as a host-side binary block reader bug in `scope-mcp`, with a possible instrument-side robustness issue. The transport now defaults to exact-length payload reads.
 
+### 2026-06-26 - DHO804D USB/VISA MCP Screenshot Smoke Test
+
+Validated the current `scope_acquire_screen` MCP handler path with:
+
+```text
+channel=1
+points=1000
+include_screenshot=true
+screenshot_method=display_png
+```
+
+Observed files:
+
+- `captures\hardware_smoke_usb_ch1_display_png_2\metadata.json`
+- `captures\hardware_smoke_usb_ch1_display_png_2\waveform.csv`
+- `captures\hardware_smoke_usb_ch1_display_png_2\preview.png`
+- `captures\hardware_smoke_usb_ch1_display_png_2\screen.png`
+
+Observed `screen.png`:
+
+```text
+size: 79154 bytes
+header: 89504e470d0a1a0a
+format: PNG
+```
+
+The instrument responded to `*IDN?` before and after the screenshot capture.
+
+Observed waveform summary from the handler path:
+
+```text
+points: 1000
+min_v: about -0.00683
+max_v: about 0.29697
+vpp_v: about 0.30379
+mean_v: about 0.14565
+```
+
