@@ -322,6 +322,8 @@ Hardware tests should never be required for normal CI.
 - Run hardware smoke tests.
 - Prepare public release notes and tags.
 
+Part 5 documentation should include what is implemented now and what still requires hardware validation. Do not mark RIGOL LAN or screenshot commands as verified until they have been tested on real hardware.
+
 ## Milestones And Tasks
 
 ### M0 - Repository Hygiene
@@ -387,6 +389,7 @@ Hardware tests should never be required for normal CI.
 - Test LAN on the verified DHO804D if available.
 - Add example capture report.
 - Add README quickstart.
+- Add MCP client configuration example.
 - Add compatibility matrix entries.
 - Remove or ignore all local-only/private files before publishing.
 

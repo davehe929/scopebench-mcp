@@ -32,8 +32,10 @@ This is the target shape for reports produced by the future MCP server.
     "frequency_hz_estimate": 1000.0
   },
   "files": {
-    "csv": "captures/example_pwm_ch1.csv",
-    "metadata": "captures/example_pwm_ch1.json"
+    "directory": "captures/example_pwm_ch1",
+    "metadata": "captures/example_pwm_ch1/metadata.json",
+    "waveform_csv": "captures/example_pwm_ch1/waveform.csv",
+    "preview_image": "captures/example_pwm_ch1/preview.png"
   }
 }
 ```

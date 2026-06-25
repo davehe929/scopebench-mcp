@@ -14,12 +14,19 @@ The MCP server controls the instrument. This skill tells you how to use those to
 ## Default Workflow
 
 1. Confirm what the user connected: channel, signal name, expected voltage range, expected frequency or event.
-2. Call the MCP tool that lists or identifies the scope.
-3. Read current status before changing settings.
+2. Call `scope_list` or `scope_identify`.
+3. Call `scope_status` before changing settings or acquiring data.
 4. Use conservative channel scale and trigger settings.
-5. Prefer a small screen waveform first.
+5. Prefer `scope_acquire_screen` with a small point count first.
 6. Save raw waveform data, metadata, and a screen/preview image to files; return summary statistics and paths in the conversation.
 7. Only use memory-depth captures when the user needs a rare event, long history, or stopped acquisition.
+
+## Current Tools
+
+- `scope_list`: list USB resources or return a configured LAN target. LAN targets are not verified unless the tool response says so.
+- `scope_identify`: query and parse `*IDN?`.
+- `scope_status`: read trigger, timebase, acquisition, and channel status.
+- `scope_acquire_screen`: read a limited screen waveform, save CSV/metadata/preview image files, and return concise evidence.
 
 ## Do Not
 

@@ -27,6 +27,9 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `vendor_references.md`
   Public-safe notes for vendor manuals and downloads.
 
+- `hardware_smoke_tests.md`
+  Manual hardware validation steps for USB/VISA and LAN.
+
 ## RIGOL / Hardware Notes
 
 - `rigol_dho804d_scope_notes.md`

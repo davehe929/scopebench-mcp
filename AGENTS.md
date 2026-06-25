@@ -93,6 +93,7 @@ Downloaded vendor PDFs/CHM files may be stored under `.private/docs/vendor/` for
 - `docs/compatibility_matrix.md` - verified/planned hardware support
 - `docs/usb_lan_strategy.md` - USB/LAN transport strategy
 - `docs/ultra_sigma_ni_visa_notes.md` - Windows/NI-VISA notes
+- `docs/hardware_smoke_tests.md` - manual hardware validation steps
 - `docs/vendor_references.md` - public-safe vendor reference notes
 - `src/scope_mcp/drivers/rigol_dho804d_visa.py` - imported working DHO804D USB/VISA helper
 - `skill/scope-mcp/SKILL.md` - skill draft

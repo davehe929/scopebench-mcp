@@ -37,11 +37,53 @@ AI agent
 
 ```text
 docs/            Public project notes, roadmap, hardware notes, and vendor reference links
-src/scope_mcp/   Driver, transport, CLI, and future MCP server code
+src/scope_mcp/   Driver, transport, capture, and MCP server code
 skill/scope-mcp/ Codex/AI skill draft
 examples/        Example command flows and capture reports
 captures/        Local waveform data, metadata, and screen/preview images, ignored by git
 scripts/         Temporary dev/test helper scripts
+```
+
+## Quickstart
+
+Install the core package for driver and capture development:
+
+```powershell
+pip install -e .
+```
+
+Install the MCP server extra when you want to run the MCP server:
+
+```powershell
+pip install -e ".[mcp]"
+```
+
+Run the no-hardware tests:
+
+```powershell
+python -m unittest discover -s tests
+```
+
+Run the MCP server:
+
+```powershell
+scope-mcp
+```
+
+The initial MCP tools are:
+
+- `scope_list`
+- `scope_identify`
+- `scope_status`
+- `scope_acquire_screen`
+
+The DHO804D compatibility CLI remains available through the module path:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py list
+python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
+python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
 ```
 
 ## Existing Assets Imported
@@ -79,7 +121,7 @@ The AI can control the oscilloscope and analyze data, but the user remains respo
 
 ## Status
 
-This is a standalone project seed created from the initial DHO804D validation work. The imported VISA helper is useful as a starting point, but the MCP server and formal skill still need implementation.
+This is an early standalone project seed created from the initial DHO804D validation work. The first transport/driver split, capture report writer, LAN transport skeleton, and MCP MVP tools are implemented with no-hardware tests. Real hardware validation is still required before claiming broad device support.
 
 ## Project Memory
 
