@@ -1,0 +1,75 @@
+﻿---
+name: scope-mcp
+description: Use when an AI agent needs to control a supported oscilloscope through the scope-mcp MCP server, configure channels/timebase/trigger, acquire waveform data, or interpret captured oscilloscope evidence.
+---
+
+# scope-mcp Skill Draft
+
+Use this skill when the user asks you to use an oscilloscope through `scope-mcp`.
+
+## Core Rule
+
+The MCP server controls the instrument. This skill tells you how to use those tools safely and effectively.
+
+## Default Workflow
+
+1. Confirm what the user connected: channel, signal name, expected voltage range, expected frequency or event.
+2. Call the MCP tool that lists or identifies the scope.
+3. Read current status before changing settings.
+4. Use conservative channel scale and trigger settings.
+5. Prefer a small screen waveform first.
+6. Save raw waveform data, metadata, and a screen/preview image to files; return summary statistics and paths in the conversation.
+7. Only use memory-depth captures when the user needs a rare event, long history, or stopped acquisition.
+
+## Do Not
+
+- Do not assume physical probing is safe.
+- Do not read millions of samples into the chat response.
+- Do not silently change risky settings when the signal may be high voltage or non-isolated.
+- Do not treat autoscale as the final answer; use it as a starting point, then read back the resulting settings.
+
+## Capture Strategy
+
+Use screen waveform for quick checks:
+
+- continuity of signal
+- approximate voltage range
+- frequency estimate
+- trigger sanity
+- smoke tests
+
+Use memory waveform only when needed:
+
+- startup transient
+- rare glitch
+- long acquisition
+- detailed edge timing
+
+Before using memory waveform, check trigger/acquisition status. Memory capture should be done from a stopped acquisition for consistent data. If the scope is running or waiting for trigger, stop acquisition first when the user has asked for a memory capture; after capture, resume only if that is appropriate for the task.
+
+Large captures must be saved to files, with only summaries returned to the user.
+
+Prefer capture reports that include an image. A scope screenshot or rendered waveform preview is useful for both humans and AI agents because it exposes waveform shape, clipping, trigger stability, noise, and unusual features at a glance.
+
+## Useful Summary Fields
+
+- channel
+- point count
+- time span
+- sample interval
+- min voltage
+- max voltage
+- Vpp
+- mean
+- frequency estimate if reliable
+- trigger status
+- channel scale and offset
+- timebase scale
+- waveform data path
+- metadata path
+- screen or preview image path
+
+## Safety Boundary
+
+The user is responsible for physical wiring, probe ground, voltage limits, isolation, and power state. If a measurement involves mains voltage, motor drive, battery packs, high current, or non-isolated supplies, stop and ask for explicit safety confirmation.
+

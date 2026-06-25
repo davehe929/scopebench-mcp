@@ -1,0 +1,96 @@
+﻿# scope-mcp
+
+MCP server + skill for AI-controlled oscilloscopes.
+
+`scope-mcp` is a focused framework that lets AI agents connect to an oscilloscope, configure it, acquire waveform data, save visual captures, and return structured evidence through MCP tools. The first target is the RIGOL DHO800 series, starting from the DHO804D we have already tested.
+
+## Current Focus
+
+- Vendor: RIGOL
+- Initial family: DHO800 / DHO900 style SCPI scopes
+- Verified device: RIGOL DHO804D
+- First transports:
+  - USB VISA / USBTMC
+  - LAN TCP SCPI, planned as a first-class transport
+- Agent interface:
+  - MCP server for real hardware access
+  - Skill instructions for safe and effective AI usage
+
+This project is intentionally scoped to oscilloscopes. Power supplies, meters, logic analyzers, and full circuit-debugging workflows are out of scope for the first version.
+
+## Why MCP + Skill
+
+MCP is the execution layer. It owns hardware access, SCPI transport, settings, waveform acquisition, and file outputs.
+
+The skill is the operating guide for the AI. It explains when to use screen waveform versus memory waveform, how to choose conservative defaults, how to avoid reading huge captures into chat, and how to summarize waveform evidence.
+
+The intended flow is:
+
+```text
+AI agent
+  -> scope-mcp skill: how to use the tools well
+  -> scope-mcp MCP server: actual tool calls
+  -> oscilloscope over USB or LAN
+```
+
+## Repository Layout
+
+```text
+docs/            Public project notes, roadmap, hardware notes, and vendor reference links
+src/scope_mcp/   Driver, transport, CLI, and future MCP server code
+skill/scope-mcp/ Codex/AI skill draft
+examples/        Example command flows and capture reports
+captures/        Local waveform data, metadata, and screen/preview images, ignored by git
+scripts/         Temporary dev/test helper scripts
+```
+
+## Existing Assets Imported
+
+- `src/scope_mcp/drivers/rigol_dho804d_visa.py`
+  Existing Windows VISA helper that can list instruments, query `*IDN?`, read status, apply a basic CH1 setup, and capture screen waveform data.
+
+- `docs/rigol_dho804d_scope_notes.md`
+  Field notes from the initial DHO804D validation, including USB/VISA behavior, Ultra Sigma notes, tested resource string, and practical reading strategy.
+
+## MVP Definition
+
+The first public version should make these operations easy for an AI agent:
+
+- Discover a connected RIGOL scope.
+- Identify model, serial, firmware, and transport.
+- Read status for channel, timebase, trigger, acquisition, and waveform settings.
+- Configure channel scale, offset, coupling, probe ratio, and display.
+- Configure timebase and trigger.
+- Acquire a small screen waveform and return summary statistics plus saved data and image files.
+- Optionally acquire stopped memory waveform in chunks.
+- Return all results as structured JSON suitable for an AI agent.
+
+## Non-Goals For v0
+
+- Full multi-vendor abstraction.
+- GUI application.
+- Automatic circuit diagnosis.
+- Controlling power supplies, meters, or logic analyzers.
+- Solving physical wiring or electrical safety automatically.
+
+## Safety Position
+
+The AI can control the oscilloscope and analyze data, but the user remains responsible for physical probing, grounding, voltage range, isolation, and powering hardware. The default workflow should use conservative settings and ask for confirmation before high-voltage or non-isolated measurements.
+
+## Status
+
+This is a standalone project seed created from the initial DHO804D validation work. The imported VISA helper is useful as a starting point, but the MCP server and formal skill still need implementation.
+
+## Project Memory
+
+The current project intent, planning, verified assets, and future direction are captured in:
+
+- `docs/README.md` for the documentation index.
+- `docs/project_brief_zh.md` for the Chinese project brief.
+- `docs/roadmap.md` for implementation order.
+- `docs/development_plan.md` for technical decisions and implementation tasks.
+- `docs/idea_bank.md` for early ideas that are not yet roadmap commitments.
+- `docs/mcp_tool_design.md` for the MCP tool draft.
+
+
+

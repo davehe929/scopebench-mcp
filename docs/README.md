@@ -1,0 +1,46 @@
+﻿# Documentation Index
+
+This directory keeps the public project notes for `scope-mcp`: goals, roadmap, hardware notes, tool design, capture evidence shape, and skill guidance.
+
+## Start Here
+
+- `project_brief_zh.md`
+  中文总纲：项目目标、为什么是 MCP + skill、当前已有基础、第一版范围、安全边界和下一步。
+
+- `roadmap.md`
+  Implementation roadmap from project seed to MCP MVP.
+
+- `development_plan.md`
+  Goals, architecture, technical decisions, milestones, and open questions for implementation.
+
+- `idea_bank.md`
+  Early ideas that are not yet decisions, roadmap commitments, or stable requirements.
+
+- `mcp_tool_design.md`
+  MCP tool names, inputs, and response-shape draft.
+
+## Project Notes
+
+- `product_scope.md`
+  Product scope and positioning.
+
+- `vendor_references.md`
+  Public-safe notes for vendor manuals and downloads.
+
+## RIGOL / Hardware Notes
+
+- `rigol_dho804d_scope_notes.md`
+  Field notes from the initial DHO804D validation.
+
+- `compatibility_matrix.md`
+  Verified and planned RIGOL compatibility matrix.
+
+- `usb_lan_strategy.md`
+  USB VISA and LAN TCP SCPI transport strategy.
+
+- `ultra_sigma_ni_visa_notes.md`
+  Ultra Sigma, NI-VISA, Windows compatibility warning, and driver notes.
+
+## Local-Only Notes
+
+Internal planning notes, handoff notes, and downloaded vendor manuals can live under `.private/` during development. That directory is ignored and should not be published with the open-source repository.

@@ -1,0 +1,27 @@
+﻿# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Local captures and generated data
+captures/*
+!captures/.gitkeep
+*.npy
+*.csv
+
+# Local-only notes and downloaded vendor references
+.private/
+docs/vendor/
+
+# Local environment
+.env
+.env.*
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
