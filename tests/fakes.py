@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from scope_mcp.transports.base import BaseTransport
+
+
+class FakeTransport(BaseTransport):
+    def __init__(
+        self,
+        responses: dict[str, str] | None = None,
+        binary_payload: bytes = b"",
+        resource: str = "FAKE::DHO804D::INSTR",
+    ):
+        super().__init__()
+        self.responses = responses or {}
+        self.binary_payload = binary_payload
+        self.resource = resource
+        self.commands: list[str] = []
+        self.opened = False
+
+    def open(self) -> None:
+        self.opened = True
+
+    def close(self) -> None:
+        self.opened = False
+
+    def write(self, command: str | bytes) -> None:
+        if isinstance(command, bytes):
+            command = command.decode("ascii")
+        self.commands.append(command.strip())
+
+    def read(self, size: int = 65536) -> bytes:
+        return b""
+
+    def query(self, command: str, size: int = 4096) -> str:
+        command = command.strip()
+        self.commands.append(command)
+        return self.responses[command]
+
+    def read_binary_block(self) -> bytes:
+        self.commands.append("<BINARY_BLOCK>")
+        return self.binary_payload

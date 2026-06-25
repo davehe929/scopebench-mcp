@@ -312,6 +312,7 @@ Hardware tests should never be required for normal CI.
 - Add official MCP Python SDK dependency.
 - Expose `scope_list`, `scope_identify`, `scope_status`, and `scope_acquire_screen`.
 - Test MCP tool handlers through fake transport without hardware.
+- Keep pure Python tool handlers separate from the MCP SDK wrapper so core behavior can be tested without the SDK installed.
 
 ### Part 5/5 - Skill, Examples, And Release Prep
 
@@ -366,6 +367,7 @@ Hardware tests should never be required for normal CI.
 - Implement `mcp_server.py`.
 - Expose `scope_list`, `scope_identify`, `scope_status`, and `scope_acquire_screen`.
 - Add explicit connection targeting by resource, host/port, and serial where applicable.
+- Add pure Python handler tests for identify, status, and screen capture.
 - Ensure all tool outputs are JSON-friendly.
 - Ensure large data is written to files.
 - Add example MCP client configuration.

@@ -1,8 +1,9 @@
-﻿def main() -> int:
-    print("scope-mcp MCP server is not implemented yet. See docs/roadmap.md.")
-    return 1
+"""Console entrypoint for the scope-mcp MCP server."""
+
+from __future__ import annotations
+
+from scope_mcp.mcp_server import main
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
-
+    main()

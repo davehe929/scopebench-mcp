@@ -24,6 +24,8 @@ Manual LAN host configuration is enough for v0. Auto-discovery can wait.
 
 ## Tool Candidates
 
+Implementation note: keep pure Python tool handlers separate from the MCP SDK wrapper. This allows tests to exercise tool behavior with a fake transport and no hardware.
+
 ### `scope_list`
 
 List discoverable scopes. For LAN v0, this may only validate configured hosts. For USB, use VISA resource discovery.

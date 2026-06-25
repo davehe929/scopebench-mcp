@@ -8,6 +8,9 @@ license = { text = "MIT" }
 authors = [
   { name = "scope-mcp contributors" }
 ]
+dependencies = [
+  "mcp[cli]>=1.27,<2",
+]
 
 [project.scripts]
 scope-mcp = "scope_mcp.__main__:main"
