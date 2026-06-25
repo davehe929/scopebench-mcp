@@ -30,6 +30,9 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `hardware_smoke_tests.md`
   Manual hardware validation steps for USB/VISA and LAN.
 
+- `open_source_release_strategy.md`
+  Private-development/public-release strategy, GitHub platform choice, Apache-2.0 license decision, and clean public history policy.
+
 ## RIGOL / Hardware Notes
 
 - `rigol_dho804d_scope_notes.md`

@@ -90,6 +90,7 @@ Downloaded vendor PDFs/CHM files may be stored under `.private/docs/vendor/` for
 - `docs/development_plan.md` - technical decisions, milestones, and task plan
 - `docs/idea_bank.md` - early ideas not yet promoted to implementation commitments
 - `docs/mcp_tool_design.md` - MCP tool design draft
+- `docs/open_source_release_strategy.md` - private-development/public-release policy and Apache-2.0 decision
 - `docs/compatibility_matrix.md` - verified/planned hardware support
 - `docs/usb_lan_strategy.md` - USB/LAN transport strategy
 - `docs/ultra_sigma_ni_visa_notes.md` - Windows/NI-VISA notes

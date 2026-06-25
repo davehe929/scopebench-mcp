@@ -1,0 +1,122 @@
+# Open Source Release Strategy
+
+This project should start as a private development repository and become public only when the first useful release is ready.
+
+## Platform
+
+Use GitHub as the primary public open-source platform.
+
+Reasons:
+
+- MCP, AI agent, and Python tooling communities are centered on GitHub.
+- GitHub Issues, Actions, Releases, and tags are familiar to open-source users.
+- Future PyPI publishing and CI integration are easiest from GitHub.
+
+A Gitee mirror can be added later if useful for access in China, but GitHub should remain the primary source of truth.
+
+## License
+
+Use Apache License 2.0 for the public project.
+
+Rationale:
+
+- The project is infrastructure for tools, agents, and lab workflows.
+- Apache-2.0 is permissive and allows commercial use, modification, redistribution, and closed-source integration.
+- It includes an explicit patent license, which makes adoption easier for companies, labs, hardware vendors, and larger organizations.
+- It keeps the project friendly to commercial and open-source users while making the legal boundary clearer than MIT for institutional adopters.
+
+Add the standard Apache-2.0 `LICENSE` file before the first public release.
+
+## Repository Model
+
+Use two repository roles:
+
+```text
+private development repository
+  -> full local history, small commits, experiments, internal notes
+
+public repository
+  -> clean version snapshots, release tags, public docs only
+```
+
+The private development repository may contain frequent small commits and short-lived feature branches. These commits do not need to be visible to the public.
+
+The public repository should show only curated, larger version commits and release tags.
+
+## Before First Public Release
+
+Before publishing:
+
+1. Verify `.private/` is ignored and not present in public history.
+2. Verify downloaded vendor PDFs, CHM files, installers, or other redistributed vendor files are not included.
+3. Keep vendor references as official links, versions, and checksums in `docs/vendor_references.md`.
+4. Verify no commercial strategy notes, internal handoff notes, or private planning files are in the public tree.
+5. Add Apache-2.0 `LICENSE`.
+6. Add or update README quickstart, safety boundary, compatibility matrix, and hardware smoke test docs.
+7. Run no-hardware tests.
+8. Run hardware smoke tests for any support claims.
+
+Then create a clean public repository from the prepared working tree with a single initial public commit:
+
+```text
+chore: initial public release
+```
+
+Tag the first release:
+
+```text
+v0.1.0
+```
+
+## After Public Release
+
+Continue private development in the private repository. Publish public updates as curated snapshots.
+
+Recommended public history shape:
+
+```text
+main
+  chore: initial public release       tag: v0.1.0
+  release: v0.2.0                     tag: v0.2.0
+  release: v0.3.0                     tag: v0.3.0
+```
+
+Public `main` should stay clean and readable. Avoid pushing every private development commit to the public repository.
+
+## Public Merge Policy
+
+If the public repository accepts external pull requests:
+
+- use squash merge by default
+- avoid merge commits for ordinary PRs
+- avoid exposing noisy intermediate commits on `main`
+- keep release commits and tags clear
+
+This preserves a clean public history while still allowing community contributions.
+
+## Version Plan
+
+Possible early release milestones:
+
+- `v0.1.0`: DHO804D USB/VISA, compatibility CLI, MCP identify/status/acquire-screen, capture report files
+- `v0.2.0`: verified LAN TCP SCPI support
+- `v0.3.0`: direct oscilloscope screenshot support if verified
+- `v0.4.0`: configure channel/timebase/trigger/acquisition tools and measurements
+- `v1.0.0`: stable documented release with tested compatibility matrix
+
+Do not tag a release as supporting hardware or transports that have not been tested.
+
+## Public Positioning
+
+Use cautious wording:
+
+```text
+scope-mcp is an open-source MCP server and skill for AI-controlled oscilloscopes.
+Initial target: RIGOL DHO800 series, validated with DHO804D.
+```
+
+Include trademark caution:
+
+```text
+This project is not affiliated with RIGOL. RIGOL is a trademark of its owner.
+```
