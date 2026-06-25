@@ -242,6 +242,83 @@ The user remains responsible for:
 
 If a measurement involves mains voltage, motor drives, high current, battery packs, or non-isolated supplies, the skill should tell the AI agent to ask for explicit human confirmation before suggesting settings or acquisition steps.
 
+## Testing Strategy
+
+Testing should start before the MCP server grows. The project needs a safety net at three levels.
+
+### No-Hardware Unit Tests
+
+These tests run without a connected oscilloscope and should be suitable for CI:
+
+- waveform preamble parsing
+- byte-to-voltage conversion
+- summary statistics
+- CSV and metadata writing
+- binary block header handling
+- driver command sequencing against a fake transport
+- MCP tool response shaping once MCP tools exist
+
+Use the Python standard library `unittest` at first so contributors can run tests without extra tooling.
+
+### Fake Transport Integration Tests
+
+Add a fake SCPI transport that returns deterministic responses for commands such as:
+
+- `*IDN?`
+- `:TRIGger:STATus?`
+- `:WAVeform:PREamble?`
+- `:WAVeform:DATA?`
+
+This lets the driver and future MCP tools be tested without hardware. The fake transport should record commands so tests can verify that configuration and acquisition sequences are correct.
+
+### Hardware Smoke Tests
+
+Real hardware tests are manual or opt-in because they require a connected scope. They should cover:
+
+- USB/VISA `list`
+- `idn`
+- `status --channel 1`
+- `read-screen --channel 1 --points 1000`
+- LAN `*IDN?` and screen acquisition when LAN is configured
+
+Hardware tests should never be required for normal CI.
+
+## Five-Part Execution Plan
+
+### Part 1/5 - Test Foundation And Safe Refactor
+
+- Add the test strategy to documentation.
+- Add no-hardware tests and fake transport helpers.
+- Keep the old DHO804D VISA CLI behavior intact.
+- Split reusable transport and driver code only where covered by tests.
+- Verify with `py_compile` and `unittest`.
+
+### Part 2/5 - Capture Reports
+
+- Add structured metadata models.
+- Save waveform CSV and metadata JSON.
+- Generate a local waveform preview image.
+- Add tests for file outputs and response shapes.
+
+### Part 3/5 - LAN Transport
+
+- Implement and test raw TCP SCPI transport with fake socket/server tests.
+- Verify DHO800 LAN port and behavior on hardware.
+- Document confirmed LAN setup.
+
+### Part 4/5 - MCP MVP
+
+- Add official MCP Python SDK dependency.
+- Expose `scope_list`, `scope_identify`, `scope_status`, and `scope_acquire_screen`.
+- Test MCP tool handlers through fake transport without hardware.
+
+### Part 5/5 - Skill, Examples, And Release Prep
+
+- Update the skill after tool names and response shapes stabilize.
+- Add quickstart and example capture reports.
+- Run hardware smoke tests.
+- Prepare public release notes and tags.
+
 ## Milestones And Tasks
 
 ### M0 - Repository Hygiene
