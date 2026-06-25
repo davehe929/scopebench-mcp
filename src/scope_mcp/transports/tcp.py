@@ -12,11 +12,18 @@ class TcpTransportError(TransportError):
 
 
 class TCPTransport(BaseTransport):
-    def __init__(self, host: str, port: int = 5555, timeout_s: float = 5.0):
+    def __init__(
+        self,
+        host: str,
+        port: int = 5555,
+        timeout_s: float = 5.0,
+        terminator_timeout_s: float = 0.1,
+    ):
         super().__init__()
         self.host = host
         self.port = port
         self.timeout_s = timeout_s
+        self.terminator_timeout_s = terminator_timeout_s
         self.sock: socket.socket | None = None
 
     def open(self) -> None:
@@ -94,10 +101,18 @@ class TCPTransport(BaseTransport):
             payload_len = int(length_bytes.decode("ascii"))
             payload = self._read_exact(payload_len)
 
-            try:
-                terminator = self._socket().recv(1)
-            except socket.timeout:
-                terminator = b""
+            terminator = self._read_optional_terminator()
             if terminator not in (b"", b"\n"):
                 return payload + terminator
             return payload
+
+    def _read_optional_terminator(self) -> bytes:
+        sock = self._socket()
+        previous_timeout = sock.gettimeout()
+        try:
+            sock.settimeout(self.terminator_timeout_s)
+            return sock.recv(1)
+        except socket.timeout:
+            return b""
+        finally:
+            sock.settimeout(previous_timeout)

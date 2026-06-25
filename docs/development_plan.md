@@ -303,6 +303,7 @@ Hardware tests should never be required for normal CI.
 ### Part 3/5 - LAN Transport
 
 - Implement and test raw TCP SCPI transport with fake socket/server tests.
+- Keep optional binary-block terminator reads on a short timeout so devices that omit trailing `\n` do not stall the capture path.
 - Verify DHO800 LAN port and behavior on hardware.
 - Document confirmed LAN setup.
 
@@ -354,6 +355,8 @@ Hardware tests should never be required for normal CI.
 
 - Implement `transports/tcp.py`.
 - Support manual `host` and `port`.
+- Test query and binary-block behavior with a local fake TCP server.
+- Use a short timeout for optional binary-block terminators and restore the normal socket timeout afterward.
 - Verify `*IDN?`, status, and screen waveform acquisition over LAN.
 - Document confirmed DHO800 port and firmware behavior.
 

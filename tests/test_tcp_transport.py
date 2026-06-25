@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import socket
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+from typing import Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from scope_mcp.transports.tcp import TCPTransport
+
+
+def run_one_shot_server(handler: Callable[[socket.socket], None]) -> tuple[str, int]:
+    ready = threading.Event()
+    address: list[tuple[str, int]] = []
+
+    def server_main() -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(("127.0.0.1", 0))
+            server.listen(1)
+            address.append(server.getsockname())
+            ready.set()
+            conn, _ = server.accept()
+            with conn:
+                handler(conn)
+
+    thread = threading.Thread(target=server_main, daemon=True)
+    thread.start()
+    if not ready.wait(2):
+        raise RuntimeError("Test TCP server did not start.")
+    return address[0]
+
+
+class TCPTransportTests(unittest.TestCase):
+    def test_query_writes_newline_and_reads_line(self) -> None:
+        seen: list[bytes] = []
+
+        def handler(conn: socket.socket) -> None:
+            seen.append(conn.recv(1024))
+            conn.sendall(b"RIGOL TECHNOLOGIES,DHO804D,SN,FW\n")
+
+        host, port = run_one_shot_server(handler)
+        with TCPTransport(host, port, timeout_s=1.0) as transport:
+            response = transport.query("*IDN?")
+
+        self.assertEqual(response, "RIGOL TECHNOLOGIES,DHO804D,SN,FW")
+        self.assertEqual(seen, [b"*IDN?\n"])
+
+    def test_read_binary_block_with_newline_terminator(self) -> None:
+        def handler(conn: socket.socket) -> None:
+            conn.sendall(b"#14abcd\n")
+
+        host, port = run_one_shot_server(handler)
+        with TCPTransport(host, port, timeout_s=1.0) as transport:
+            self.assertEqual(transport.read_binary_block(), b"abcd")
+
+    def test_read_binary_block_does_not_wait_full_timeout_for_missing_terminator(self) -> None:
+        def handler(conn: socket.socket) -> None:
+            conn.sendall(b"#14abcd")
+            time.sleep(0.4)
+
+        host, port = run_one_shot_server(handler)
+        started = time.monotonic()
+        with TCPTransport(
+            host,
+            port,
+            timeout_s=1.0,
+            terminator_timeout_s=0.02,
+        ) as transport:
+            self.assertEqual(transport.read_binary_block(), b"abcd")
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.25)
+
+
+if __name__ == "__main__":
+    unittest.main()
