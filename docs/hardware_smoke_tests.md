@@ -13,11 +13,30 @@ python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
 python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
 ```
 
+Expected verified device identity:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+```
+
 Optional CSV output:
 
 ```powershell
 python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\manual_usb_ch1.csv
 ```
+
+MCP handler capture smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1'))"
+```
+
+Expected capture files:
+
+- `captures\hardware_smoke_usb_ch1\metadata.json`
+- `captures\hardware_smoke_usb_ch1\waveform.csv`
+- `captures\hardware_smoke_usb_ch1\preview.png`
 
 ## LAN TCP SCPI
 
