@@ -105,7 +105,7 @@ The first public version should make these operations easy for an AI agent:
 - Read status for channel, timebase, trigger, acquisition, and waveform settings.
 - Configure channel scale, offset, coupling, probe ratio, and display.
 - Configure timebase and trigger.
-- Acquire a small screen waveform and return summary statistics plus saved data and image files.
+- Acquire a small screen waveform and return summary statistics plus saved data, local preview, and real screen image files when supported.
 - Optionally acquire stopped memory waveform in chunks.
 - Return all results as structured JSON suitable for an AI agent.
 
@@ -123,7 +123,7 @@ The AI can control the oscilloscope and analyze data, but the user remains respo
 
 ## Status
 
-This is an early standalone project seed created from the initial DHO804D validation work. The first transport/driver split, capture report writer, LAN transport skeleton, and MCP MVP tools are implemented with no-hardware tests. Real hardware validation is still required before claiming broad device support.
+This is an early standalone project seed created from the initial DHO804D validation work. The first transport/driver split, capture report writer, LAN transport skeleton, MCP MVP tools, and DHO804D screen image capture are implemented with no-hardware tests. Real hardware validation is still required before claiming broad device support.
 
 ## Project Memory
 

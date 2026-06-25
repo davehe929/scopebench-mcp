@@ -8,7 +8,12 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from scope_mcp.capture import write_capture_report
-from scope_mcp.drivers.rigol_dho import identify, read_screen_waveform, read_status
+from scope_mcp.drivers.rigol_dho import (
+    capture_screen_image,
+    identify,
+    read_screen_waveform,
+    read_status,
+)
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
 from scope_mcp.transports.visa import VisaTransport
@@ -129,6 +134,8 @@ def scope_acquire_screen(
     host: str | None = None,
     port: int = 5555,
     timeout_ms: int = 5000,
+    include_screenshot: bool = True,
+    screenshot_method: str = "auto",
     transport_factory: TransportFactory | None = None,
 ) -> dict:
     if points <= 0:
@@ -148,6 +155,17 @@ def scope_acquire_screen(
         instrument = parse_idn(idn_raw)
         status = read_status(scope, channel)
         waveform = read_screen_waveform(scope, channel, points)
+        screen_image = None
+        resolved_screenshot_method = None
+        screenshot_error = None
+        if include_screenshot:
+            try:
+                screen_image, resolved_screenshot_method = capture_screen_image(
+                    scope,
+                    method=screenshot_method,
+                )
+            except Exception as exc:
+                screenshot_error = str(exc)
         resolved_resource = getattr(scope, "resource", resource) or ""
 
     report = write_capture_report(
@@ -156,8 +174,11 @@ def scope_acquire_screen(
         capture_name=capture_name,
         instrument=instrument,
         status=status,
+        screen_image=screen_image,
+        screen_image_format="png",
+        screenshot_method=resolved_screenshot_method,
     )
-    return {
+    result = {
         "transport": transport,
         "resource": resolved_resource,
         "instrument": instrument,
@@ -169,6 +190,11 @@ def scope_acquire_screen(
         "status": status,
         "files": asdict(report.files),
     }
+    if resolved_screenshot_method:
+        result["screenshot_method"] = resolved_screenshot_method
+    if screenshot_error:
+        result["screenshot_error"] = screenshot_error
+    return result
 
 
 @contextmanager

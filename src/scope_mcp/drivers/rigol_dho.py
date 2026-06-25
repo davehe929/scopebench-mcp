@@ -129,3 +129,36 @@ def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Wav
         raw=raw,
         volts=volts,
     )
+
+
+def capture_screen_image(scope: BaseTransport, method: str = "auto") -> tuple[bytes, str]:
+    """Capture a full scope screen image.
+
+    Default order is stateless display-data first, then storage-image fallback.
+    Binary block reads must use exact payload lengths; transports default to that.
+    """
+
+    allowed_methods = {"auto", "display_png", "display", "save_image_png"}
+    if method not in allowed_methods:
+        raise ValueError(
+            "screenshot method must be one of: auto, display_png, display, save_image_png"
+        )
+
+    methods = [method] if method != "auto" else ["display_png", "display", "save_image_png"]
+    errors: list[str] = []
+    for candidate in methods:
+        try:
+            with scope.locked():
+                if candidate == "display_png":
+                    scope.write(":DISPlay:DATA? PNG\n")
+                    return scope.read_binary_block(), candidate
+                if candidate == "display":
+                    scope.write(":DISPlay:DATA?\n")
+                    return scope.read_binary_block(), candidate
+                if candidate == "save_image_png":
+                    scope.write(":SAVE:IMAGe:FORMat PNG\n")
+                    scope.write(":SAVE:IMAGe:DATA?\n")
+                    return scope.read_binary_block(), candidate
+        except Exception as exc:
+            errors.append(f"{candidate}: {exc}")
+    raise RigolDhoError("Screen image capture failed: " + "; ".join(errors))

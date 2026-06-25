@@ -88,12 +88,15 @@ Return:
 - metadata
 - summary statistics
 - file path for waveform data
-- file path for a scope screen image or rendered waveform preview image
+- file path for a rendered waveform preview image
+- file path for a real scope screen image when direct screenshot capture succeeds
 - optional downsampled points for quick display
 
 The image is useful for both humans and AI agents. It gives a compact visual summary of waveform shape, trigger stability, clipping, noise, and unusual features without requiring the caller to inspect every sample.
 
-When verified on DHO800, prefer direct screen capture through `:DISPlay:DATA?` because it preserves the full scope UI, including graticule, channel markers, trigger level, measurements, and menus. Use a locally rendered preview as a fallback.
+For DHO800, default to direct screen capture through `:DISPlay:DATA? PNG` because it is a stateless read of the current display and preserves the full scope UI, including graticule, channel markers, trigger level, measurements, and menus. Fall back to `:DISPlay:DATA?`, then `:SAVE:IMAGe:FORMat PNG` plus `:SAVE:IMAGe:DATA?` when needed. The `SAVE:IMAGe` path is not the default because changing the save-image format can affect later front-panel save behavior.
+
+Transport implementations must read exactly the advertised IEEE 488.2 binary block payload length for screenshot data. Do not perform an extra terminator read unless explicitly requested by the caller.
 
 ### `scope_acquire_memory`
 
@@ -141,10 +144,13 @@ Prefer structured JSON like:
     "frequency_hz_estimate": 1000.0
   },
   "files": {
-    "csv": "captures/20260625_ch1.csv",
-    "metadata": "captures/20260625_ch1.json",
-    "screen_image": "captures/20260625_ch1.png"
-  }
+    "directory": "captures/20260625_ch1",
+    "metadata": "captures/20260625_ch1/metadata.json",
+    "waveform_csv": "captures/20260625_ch1/waveform.csv",
+    "preview_image": "captures/20260625_ch1/preview.png",
+    "screen_image": "captures/20260625_ch1/screen.png"
+  },
+  "screenshot_method": "display_png"
 }
 ```
 

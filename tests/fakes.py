@@ -7,12 +7,15 @@ class FakeTransport(BaseTransport):
     def __init__(
         self,
         responses: dict[str, str] | None = None,
-        binary_payload: bytes = b"",
+        binary_payload: bytes | list[bytes] = b"",
         resource: str = "FAKE::DHO804D::INSTR",
     ):
         super().__init__()
         self.responses = responses or {}
-        self.binary_payload = binary_payload
+        if isinstance(binary_payload, list):
+            self.binary_payloads = list(binary_payload)
+        else:
+            self.binary_payloads = [binary_payload]
         self.resource = resource
         self.commands: list[str] = []
         self.opened = False
@@ -40,4 +43,6 @@ class FakeTransport(BaseTransport):
 
     def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         self.commands.append("<BINARY_BLOCK>")
-        return self.binary_payload
+        if not self.binary_payloads:
+            raise RuntimeError("FakeTransport: no binary payload available")
+        return self.binary_payloads.pop(0)

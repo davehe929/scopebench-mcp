@@ -26,7 +26,7 @@ The MCP server controls the instrument. This skill tells you how to use those to
 - `scope_list`: list USB resources or return a configured LAN target. LAN targets are not verified unless the tool response says so.
 - `scope_identify`: query and parse `*IDN?`.
 - `scope_status`: read trigger, timebase, acquisition, and channel status.
-- `scope_acquire_screen`: read a limited screen waveform, save CSV/metadata/preview image files, and return concise evidence.
+- `scope_acquire_screen`: read a limited screen waveform, save CSV/metadata/local preview files, try to save a real scope screen image, and return concise evidence.
 
 Memory waveform capture is planned but not implemented in the current tool set. Do not call `scope_acquire_memory` unless the tool is actually available.
 
@@ -58,7 +58,7 @@ Future memory waveform tools should first check trigger/acquisition status. Memo
 
 Large captures must be saved to files, with only summaries returned to the user.
 
-Prefer capture reports that include an image. A scope screenshot or rendered waveform preview is useful for both humans and AI agents because it exposes waveform shape, clipping, trigger stability, noise, and unusual features at a glance.
+Prefer capture reports that include images. `screen_image` is the real oscilloscope display when direct screenshot capture succeeds; `preview_image` is the local waveform rendering and is always useful as a fallback. The real scope screenshot is better for graticule, channel markers, trigger level, measurements, and menus. The rendered preview is better for quick portable review of the acquired samples.
 
 ## Useful Summary Fields
 
@@ -76,7 +76,8 @@ Prefer capture reports that include an image. A scope screenshot or rendered wav
 - timebase scale
 - waveform data path
 - metadata path
-- screen or preview image path
+- preview image path
+- screen image path when available
 
 ## Safety Boundary
 

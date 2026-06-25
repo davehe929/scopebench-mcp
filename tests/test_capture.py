@@ -72,11 +72,14 @@ class CaptureTests(unittest.TestCase):
                     "firmware": "FW",
                 },
                 status={"trigger_status": "RUN"},
+                screen_image=b"\x89PNG\r\n\x1a\nfake",
+                screenshot_method="display_png",
             )
             directory = Path(tmpdir) / "test_capture"
             metadata_path = directory / "metadata.json"
             csv_path = directory / "waveform.csv"
             preview_path = directory / "preview.png"
+            screen_path = directory / "screen.png"
 
             self.assertEqual(report.points, 4)
             self.assertEqual(report.summary["vpp_v"], 0.3)
@@ -84,6 +87,8 @@ class CaptureTests(unittest.TestCase):
             self.assertTrue(metadata_path.exists())
             self.assertTrue(csv_path.exists())
             self.assertTrue(preview_path.exists())
+            self.assertTrue(screen_path.exists())
+            self.assertEqual(screen_path.read_bytes(), b"\x89PNG\r\n\x1a\nfake")
 
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertEqual(metadata["schema_version"], 1)
@@ -94,6 +99,8 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(metadata["summary"]["mean_v"], 0.15)
             self.assertEqual(metadata["files"]["waveform_csv"], str(csv_path))
             self.assertEqual(metadata["files"]["preview_image"], str(preview_path))
+            self.assertEqual(metadata["files"]["screen_image"], str(screen_path))
+            self.assertEqual(metadata["screen_image"]["method"], "display_png")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scope_mcp.drivers.rigol_dho import (
+    capture_screen_image,
     identify,
     read_screen_waveform,
     read_status,
@@ -61,6 +62,17 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(waveform.vpp_v, 0.30000000000000004)
         self.assertIn(":WAVeform:DATA?", transport.commands)
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
+
+    def test_capture_screen_image_prefers_display_png(self) -> None:
+        transport = FakeTransport(binary_payload=b"\x89PNG\r\n\x1a\nfake")
+        image, method = capture_screen_image(transport)
+        self.assertEqual(image, b"\x89PNG\r\n\x1a\nfake")
+        self.assertEqual(method, "display_png")
+        self.assertEqual(transport.commands, [":DISPlay:DATA? PNG", "<BINARY_BLOCK>"])
+
+    def test_capture_screen_image_rejects_unknown_method(self) -> None:
+        with self.assertRaisesRegex(ValueError, "screenshot method"):
+            capture_screen_image(FakeTransport(), method="unknown")
 
 
 if __name__ == "__main__":

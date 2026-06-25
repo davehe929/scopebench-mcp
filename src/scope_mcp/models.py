@@ -26,6 +26,7 @@ class CaptureFiles:
     metadata: str
     waveform_csv: str
     preview_image: str
+    screen_image: str | None = None
 
 
 @dataclass

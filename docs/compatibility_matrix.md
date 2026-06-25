@@ -60,9 +60,15 @@ Validated direct screenshot commands over USB/VISA after discovering that binary
 Successful commands:
 
 - `:SAVE:IMAGe:FORMat PNG` followed by `:SAVE:IMAGe:DATA?`
+- `:DISPlay:DATA? PNG`
 - `:DISPlay:DATA?`
 
 Both returned valid PNG image payloads with 1024 x 600 screen captures when the host read exactly the advertised IEEE 488.2 binary block payload length.
+
+Default project behavior:
+
+- Use `:DISPlay:DATA? PNG` first because it is a stateless display read and does not change the user's save-image format setting.
+- Use `:DISPlay:DATA?` and then `:SAVE:IMAGe:FORMat PNG` plus `:SAVE:IMAGe:DATA?` as fallbacks.
 
 Important note:
 

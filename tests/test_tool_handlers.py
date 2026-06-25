@@ -91,7 +91,10 @@ class ToolHandlerTests(unittest.TestCase):
                 capture_name="mcp_capture",
                 transport_factory=lambda target: FakeTransport(
                     make_responses(),
-                    binary_payload=bytes([0, 1, 2, 3]),
+                    binary_payload=[
+                        bytes([0, 1, 2, 3]),
+                        b"\x89PNG\r\n\x1a\nfake",
+                    ],
                 ),
             )
             self.assertEqual(result["instrument"]["serial"], "SN123")
@@ -101,9 +104,13 @@ class ToolHandlerTests(unittest.TestCase):
             metadata_path = Path(result["files"]["metadata"])
             csv_path = Path(result["files"]["waveform_csv"])
             preview_path = Path(result["files"]["preview_image"])
+            screen_path = Path(result["files"]["screen_image"])
             self.assertTrue(metadata_path.exists())
             self.assertTrue(csv_path.exists())
             self.assertTrue(preview_path.exists())
+            self.assertTrue(screen_path.exists())
+            self.assertEqual(screen_path.read_bytes(), b"\x89PNG\r\n\x1a\nfake")
+            self.assertEqual(result["screenshot_method"], "display_png")
 
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertEqual(metadata["instrument"]["model"], "DHO804D")

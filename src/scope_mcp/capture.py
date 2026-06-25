@@ -39,6 +39,9 @@ def write_capture_report(
     capture_name: str | None = None,
     instrument: dict[str, str] | None = None,
     status: dict[str, str] | None = None,
+    screen_image: bytes | None = None,
+    screen_image_format: str = "png",
+    screenshot_method: str | None = None,
 ) -> CaptureReport:
     directory = root / (capture_name or default_capture_name(waveform))
     directory.mkdir(parents=True, exist_ok=True)
@@ -46,15 +49,21 @@ def write_capture_report(
     csv_path = directory / "waveform.csv"
     metadata_path = directory / "metadata.json"
     preview_path = directory / "preview.png"
+    screen_path = directory / f"screen.{screen_image_format.lower()}"
 
     write_waveform_csv(csv_path, waveform)
     render_waveform_preview_png(preview_path, waveform)
+    screen_image_path = None
+    if screen_image is not None:
+        screen_path.write_bytes(screen_image)
+        screen_image_path = str(screen_path)
 
     files = CaptureFiles(
         directory=str(directory),
         metadata=str(metadata_path),
         waveform_csv=str(csv_path),
         preview_image=str(preview_path),
+        screen_image=screen_image_path,
     )
     report = CaptureReport(
         channel=waveform.channel,
@@ -81,6 +90,12 @@ def write_capture_report(
         "summary": report.summary,
         "files": asdict(files),
     }
+    if screen_image_path is not None:
+        metadata["screen_image"] = {
+            "format": screen_image_format.lower(),
+            "method": screenshot_method or "",
+            "path": screen_image_path,
+        }
     metadata_path.write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

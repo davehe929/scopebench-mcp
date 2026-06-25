@@ -118,8 +118,9 @@ The image is useful for both humans and AI agents. It gives a compact visual sum
 Use a two-path strategy:
 
 1. Direct scope screenshot when supported.
-   - Prefer an instrument SCPI screenshot command if the DHO800 command is verified.
-   - Candidate commands: `:SAVE:IMAGe:FORMat PNG` followed by `:SAVE:IMAGe:DATA?`, or `:DISPlay:DATA?`.
+   - Prefer the stateless display query `:DISPlay:DATA? PNG` on DHO800 because it reads the current screen without changing the instrument's global save-image format.
+   - Fallback order: `:DISPlay:DATA?`, then `:SAVE:IMAGe:FORMat PNG` followed by `:SAVE:IMAGe:DATA?`.
+   - Treat the `SAVE:IMAGe` path as a compatibility fallback because setting `:SAVE:IMAGe:FORMat PNG` may affect the user's later front-panel save behavior.
    - On DHO804D firmware `00.01.05`, both tested paths returned valid 1024 x 600 PNG data over USB/VISA when the host read exactly the advertised binary block payload length.
    - This best preserves the physical screen, graticule, cursors, annotations, and current UI state.
 
@@ -128,7 +129,7 @@ Use a two-path strategy:
    - This is fast, portable, and good enough for many AI/human review workflows.
    - Keep rendering dependencies modest. A first implementation can use a small pure-Python or lightweight plotting path; avoid making matplotlib mandatory for the driver layer.
 
-MVP decision: implement the capture report so it always has an image path. Start with local rendered preview as the safe default. Add true scope screenshots behind an explicit option after the command path is wrapped in tests and exact-length binary block reads.
+MVP decision: capture reports always include a local rendered `preview.png`. When direct screenshot capture succeeds, they also include `screen.png`. The default direct screenshot method is `:DISPlay:DATA? PNG`; callers may disable it with `include_screenshot=false` or choose a specific method with `screenshot_method`.
 
 ## USB Transport Decision
 
@@ -399,7 +400,7 @@ Part 5 documentation should include what is implemented now and what still requi
 ## Open Questions To Verify
 
 - Exact DHO800 LAN SCPI raw socket port and any required setting on the instrument.
-- Best default DHO800 SCPI command for screen image capture. `:SAVE:IMAGe:DATA?` and `:DISPlay:DATA?` both returned PNG on DHO804D firmware `00.01.05`; choose default behavior after adding screenshot support.
+- Whether the DHO800 programming guide documents a stronger recommendation for `:DISPlay:DATA? PNG` versus `:SAVE:IMAGe:DATA?`. Current implementation uses `:DISPlay:DATA? PNG` as the default because it is read-only with respect to save-image settings.
 - Whether Linux USBTMC should be implemented before or after first public release.
 - Whether local preview rendering should use a tiny custom renderer or optional plotting dependency.
 - Whether MCP stdio, Streamable HTTP, or both should be documented first for target users.

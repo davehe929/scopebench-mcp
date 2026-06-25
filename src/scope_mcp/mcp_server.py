@@ -83,6 +83,8 @@ def create_server():
         host: str | None = None,
         port: int = 5555,
         timeout_ms: int = 5000,
+        include_screenshot: bool = True,
+        screenshot_method: str = "auto",
     ) -> dict:
         """Acquire a screen waveform and save capture evidence files."""
 
@@ -96,6 +98,8 @@ def create_server():
             host=host,
             port=port,
             timeout_ms=timeout_ms,
+            include_screenshot=include_screenshot,
+            screenshot_method=screenshot_method,
         )
 
     return mcp
