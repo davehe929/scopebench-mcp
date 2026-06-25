@@ -28,6 +28,8 @@ The MCP server controls the instrument. This skill tells you how to use those to
 - `scope_status`: read trigger, timebase, acquisition, and channel status.
 - `scope_acquire_screen`: read a limited screen waveform, save CSV/metadata/preview image files, and return concise evidence.
 
+Memory waveform capture is planned but not implemented in the current tool set. Do not call `scope_acquire_memory` unless the tool is actually available.
+
 ## Do Not
 
 - Do not assume physical probing is safe.
@@ -52,7 +54,7 @@ Use memory waveform only when needed:
 - long acquisition
 - detailed edge timing
 
-Before using memory waveform, check trigger/acquisition status. Memory capture should be done from a stopped acquisition for consistent data. If the scope is running or waiting for trigger, stop acquisition first when the user has asked for a memory capture; after capture, resume only if that is appropriate for the task.
+Future memory waveform tools should first check trigger/acquisition status. Memory capture should be done from a stopped acquisition for consistent data. If the scope is running or waiting for trigger, stop acquisition first when the user has asked for a memory capture; after capture, resume only if that is appropriate for the task.
 
 Large captures must be saved to files, with only summaries returned to the user.
 

@@ -1,6 +1,6 @@
 ﻿# Example Capture Report
 
-This is the target shape for reports produced by the future MCP server.
+This example follows the current `scope_acquire_screen` response shape. The exact values depend on the connected instrument and signal.
 
 ```json
 {
@@ -11,25 +11,28 @@ This is the target shape for reports produced by the future MCP server.
     "firmware": "00.01.05"
   },
   "transport": "usb",
+  "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
   "channel": 1,
-  "signal_name": "example_pwm",
-  "settings": {
-    "channel_scale_v_per_div": 0.05,
-    "channel_offset_v": 0,
-    "timebase_scale_s_per_div": 0.001,
-    "trigger_source": "CH1",
-    "trigger_level_v": 0.14,
-    "trigger_slope": "positive"
-  },
-  "waveform": {
-    "points": 1000,
-    "x_increment_s": 0.00001,
-    "time_span_s": 0.00999,
+  "points": 1000,
+  "time_span_s": 0.00999,
+  "x_increment_s": 0.00001,
+  "summary": {
     "min_v": -0.0034,
     "max_v": 0.2168,
     "vpp_v": 0.2202,
-    "mean_v": 0.1087,
-    "frequency_hz_estimate": 1000.0
+    "mean_v": 0.1087
+  },
+  "status": {
+    "trigger_status": "RUN",
+    "trigger_mode": "EDGE",
+    "trigger_source": "CHAN1",
+    "trigger_level": "0.14",
+    "time_scale": "0.001",
+    "acq_depth": "AUTO",
+    "channel_display": "1",
+    "channel_scale": "0.05",
+    "channel_offset": "0",
+    "channel_coupling": "DC"
   },
   "files": {
     "directory": "captures/example_pwm_ch1",

@@ -2,6 +2,7 @@
   "mcpServers": {
     "scope-mcp": {
       "command": "scope-mcp",
+      "_windows_note": "If scope-mcp is not on PATH, use the full path to scope-mcp.exe, for example C:\\Users\\yourname\\AppData\\Roaming\\Python\\Python311\\Scripts\\scope-mcp.exe",
       "args": []
     }
   }

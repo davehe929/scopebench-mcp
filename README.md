@@ -70,6 +70,8 @@ Run the MCP server:
 scope-mcp
 ```
 
+On Windows, editable installs usually place `scope-mcp.exe` in a Python `Scripts` directory. If your MCP client cannot find `scope-mcp`, add that `Scripts` directory to `PATH` or use the full path in the MCP client config.
+
 The initial MCP tools are:
 
 - `scope_list`
