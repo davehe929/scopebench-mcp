@@ -7,19 +7,29 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Callable, Iterator
 
-from scope_mcp.capture import write_capture_report
+from scope_mcp.capture import write_capture_report, write_screenshot_report
 from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
+    configure_acquisition,
+    configure_channel,
+    configure_timebase,
+    configure_trigger,
     identify,
     read_screen_waveform,
     read_status,
 )
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
-from scope_mcp.transports.visa import VisaTransport
+from scope_mcp.transports.visa import (
+    VisaError,
+    VisaTransport,
+    describe_usb_resources,
+    select_usb_resource,
+)
 
 
 TransportFactory = Callable[[dict], BaseTransport]
+ResourceLister = Callable[[], list[str]]
 
 
 def parse_idn(raw: str) -> dict[str, str]:
@@ -37,20 +47,32 @@ def scope_list(
     *,
     transport: str = "usb",
     resource: str | None = None,
+    serial: str | None = None,
     host: str | None = None,
     port: int = 5555,
     timeout_ms: int = 5000,
+    resource_lister: ResourceLister | None = None,
 ) -> dict:
     if transport == "usb":
-        with VisaTransport(
-            resource=resource,
-            timeout_ms=timeout_ms,
-            open_instrument=False,
-        ) as scope:
-            resources = scope.list_resources()
+        if resource_lister is not None:
+            resources = resource_lister()
+        else:
+            with VisaTransport(
+                resource=resource,
+                timeout_ms=timeout_ms,
+                open_instrument=False,
+            ) as scope:
+                resources = scope.list_resources()
+        if resource is not None:
+            resources = [item for item in resources if item == resource]
+        descriptions = describe_usb_resources(resources, serial_filter=serial)
+        if serial is not None:
+            descriptions = [
+                item for item in descriptions if item.get("matches_serial") is True
+            ]
         return {
             "transport": "usb",
-            "resources": [{"resource": item} for item in resources],
+            "resources": descriptions,
         }
     if transport == "lan":
         if not host:
@@ -73,25 +95,30 @@ def scope_identify(
     *,
     transport: str = "usb",
     resource: str | None = None,
+    serial: str | None = None,
     host: str | None = None,
     port: int = 5555,
     timeout_ms: int = 5000,
     transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
 ) -> dict:
     target = _target_dict(
         transport=transport,
         resource=resource,
+        serial=serial,
         host=host,
         port=port,
         timeout_ms=timeout_ms,
     )
-    with open_transport(target, transport_factory) as scope:
+    with open_transport(target, transport_factory, resource_lister) as scope:
         raw = identify(scope)
+        instrument = parse_idn(raw)
+        _validate_serial(serial, instrument)
         resolved_resource = getattr(scope, "resource", resource) or ""
     return {
         "transport": transport,
         "resource": resolved_resource,
-        "instrument": parse_idn(raw),
+        "instrument": instrument,
     }
 
 
@@ -100,27 +127,208 @@ def scope_status(
     channel: int = 1,
     transport: str = "usb",
     resource: str | None = None,
+    serial: str | None = None,
     host: str | None = None,
     port: int = 5555,
     timeout_ms: int = 5000,
     transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
 ) -> dict:
     target = _target_dict(
         transport=transport,
         resource=resource,
+        serial=serial,
         host=host,
         port=port,
         timeout_ms=timeout_ms,
     )
-    with open_transport(target, transport_factory) as scope:
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = None
+        if serial is not None:
+            instrument = parse_idn(identify(scope))
+            _validate_serial(serial, instrument)
         status = read_status(scope, channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
-    return {
+    result = {
         "transport": transport,
         "resource": resolved_resource,
         "channel": channel,
         "status": status,
     }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
+def scope_configure_channel(
+    *,
+    channel: int = 1,
+    enabled: bool | None = None,
+    coupling: str | None = None,
+    scale_v_per_div: float | None = None,
+    offset_v: float | None = None,
+    probe_ratio: float | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        configure_channel(
+            scope,
+            channel=channel,
+            enabled=enabled,
+            coupling=coupling,
+            scale_v_per_div=scale_v_per_div,
+            offset_v=offset_v,
+            probe_ratio=probe_ratio,
+        )
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    return _configuration_result(
+        transport=transport,
+        resource=resolved_resource,
+        channel=channel,
+        status=status,
+        instrument=instrument,
+    )
+
+
+def scope_configure_timebase(
+    *,
+    scale_s_per_div: float | None = None,
+    offset_s: float | None = None,
+    channel: int = 1,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        configure_timebase(scope, scale_s_per_div=scale_s_per_div, offset_s=offset_s)
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    return _configuration_result(
+        transport=transport,
+        resource=resolved_resource,
+        channel=channel,
+        status=status,
+        instrument=instrument,
+    )
+
+
+def scope_configure_trigger(
+    *,
+    source_channel: int | None = None,
+    source: str | None = None,
+    level_v: float | None = None,
+    slope: str | None = None,
+    mode: str | None = "EDGE",
+    channel: int = 1,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        configure_trigger(
+            scope,
+            source_channel=source_channel,
+            source=source,
+            level_v=level_v,
+            slope=slope,
+            mode=mode,
+        )
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    return _configuration_result(
+        transport=transport,
+        resource=resolved_resource,
+        channel=channel,
+        status=status,
+        instrument=instrument,
+    )
+
+
+def scope_configure_acquisition(
+    *,
+    acquisition_type: str | None = None,
+    memory_depth: str | int | None = None,
+    averages: int | None = None,
+    channel: int = 1,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        configure_acquisition(
+            scope,
+            acquisition_type=acquisition_type,
+            memory_depth=memory_depth,
+            averages=averages,
+        )
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    return _configuration_result(
+        transport=transport,
+        resource=resolved_resource,
+        channel=channel,
+        status=status,
+        instrument=instrument,
+    )
 
 
 def scope_acquire_screen(
@@ -131,12 +339,14 @@ def scope_acquire_screen(
     capture_name: str | None = None,
     transport: str = "usb",
     resource: str | None = None,
+    serial: str | None = None,
     host: str | None = None,
     port: int = 5555,
     timeout_ms: int = 5000,
     include_screenshot: bool = True,
     screenshot_method: str = "auto",
     transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
 ) -> dict:
     if points <= 0:
         raise ValueError("points must be positive.")
@@ -146,13 +356,15 @@ def scope_acquire_screen(
     target = _target_dict(
         transport=transport,
         resource=resource,
+        serial=serial,
         host=host,
         port=port,
         timeout_ms=timeout_ms,
     )
-    with open_transport(target, transport_factory) as scope:
+    with open_transport(target, transport_factory, resource_lister) as scope:
         idn_raw = identify(scope)
         instrument = parse_idn(idn_raw)
+        _validate_serial(serial, instrument)
         status = read_status(scope, channel)
         waveform = read_screen_waveform(scope, channel, points)
         screen_image = None
@@ -197,11 +409,64 @@ def scope_acquire_screen(
     return result
 
 
+def scope_screenshot(
+    *,
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    screenshot_method: str = "auto",
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        idn_raw = identify(scope)
+        instrument = parse_idn(idn_raw)
+        _validate_serial(serial, instrument)
+        image, resolved_screenshot_method = capture_screen_image(
+            scope,
+            method=screenshot_method,
+        )
+        resolved_resource = getattr(scope, "resource", resource) or ""
+
+    files = write_screenshot_report(
+        Path(captures_dir),
+        image,
+        capture_name=capture_name,
+        instrument=instrument,
+        resource=resolved_resource,
+        image_format="png",
+        screenshot_method=resolved_screenshot_method,
+    )
+    return {
+        "transport": transport,
+        "resource": resolved_resource,
+        "instrument": instrument,
+        "image_format": "png",
+        "screenshot_method": resolved_screenshot_method,
+        "files": files,
+    }
+
+
 @contextmanager
 def open_transport(
     target: dict,
     transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
 ) -> Iterator[BaseTransport]:
+    target = resolve_target(target, transport_factory, resource_lister)
     if transport_factory is not None:
         scope = transport_factory(target)
     else:
@@ -234,6 +499,7 @@ def _target_dict(
     *,
     transport: str,
     resource: str | None,
+    serial: str | None,
     host: str | None,
     port: int,
     timeout_ms: int,
@@ -241,7 +507,102 @@ def _target_dict(
     return {
         "transport": transport,
         "resource": resource,
+        "serial": serial,
         "host": host,
         "port": port,
         "timeout_ms": timeout_ms,
     }
+
+
+def resolve_target(
+    target: dict,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    if target["transport"] != "usb":
+        return dict(target)
+    resolved = dict(target)
+    if resolved.get("resource") is not None:
+        try:
+            resolved["resource"] = select_usb_resource(
+                [],
+                resource=resolved.get("resource"),
+                serial=resolved.get("serial"),
+            )
+        except VisaError as exc:
+            raise ValueError(str(exc)) from exc
+        return resolved
+    if resource_lister is None and transport_factory is not None:
+        return resolved
+
+    resources = _list_usb_resources(
+        resource=resolved.get("resource"),
+        timeout_ms=resolved.get("timeout_ms", 5000),
+        resource_lister=resource_lister,
+    )
+    try:
+        resolved["resource"] = select_usb_resource(
+            resources,
+            resource=resolved.get("resource"),
+            serial=resolved.get("serial"),
+        )
+    except VisaError as exc:
+        raise ValueError(str(exc)) from exc
+    return resolved
+
+
+def _list_usb_resources(
+    *,
+    resource: str | None,
+    timeout_ms: int,
+    resource_lister: ResourceLister | None,
+) -> list[str]:
+    if resource_lister is not None:
+        return resource_lister()
+    with VisaTransport(
+        resource=resource,
+        timeout_ms=timeout_ms,
+        open_instrument=False,
+    ) as scope:
+        return scope.list_resources()
+
+
+def _validate_serial(serial: str | None, instrument: dict[str, str]) -> None:
+    if serial is None:
+        return
+    actual = instrument.get("serial", "")
+    if actual.strip().upper() != serial.strip().upper():
+        raise ValueError(
+            f"Connected instrument serial {actual!r} does not match requested "
+            f"serial {serial!r}."
+        )
+
+
+def _identify_if_requested(
+    scope: BaseTransport,
+    serial: str | None,
+) -> dict[str, str] | None:
+    if serial is None:
+        return None
+    instrument = parse_idn(identify(scope))
+    _validate_serial(serial, instrument)
+    return instrument
+
+
+def _configuration_result(
+    *,
+    transport: str,
+    resource: str,
+    channel: int,
+    status: dict[str, str],
+    instrument: dict[str, str] | None,
+) -> dict:
+    result = {
+        "transport": transport,
+        "resource": resource,
+        "channel": channel,
+        "status": status,
+    }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result

@@ -22,6 +22,106 @@ class VisaError(TransportError):
     """Error raised for VISA transport failures."""
 
 
+def parse_usb_resource(resource: str) -> dict[str, str | bool]:
+    """Parse a USB VISA resource string into agent-friendly fields."""
+
+    parts = resource.split("::")
+    parsed: dict[str, str | bool] = {
+        "resource": resource,
+        "bus": parts[0] if parts and parts[0].upper().startswith("USB") else "",
+        "vendor_id": parts[1] if len(parts) > 1 else "",
+        "product_id": parts[2] if len(parts) > 2 else "",
+        "serial": parts[3] if len(parts) > 3 else "",
+        "interface": parts[4] if len(parts) > 4 else "",
+    }
+    parsed["is_usb"] = bool(parsed["bus"])
+    parsed["is_rigol_dho_candidate"] = (
+        str(parsed["vendor_id"]).upper() == DEFAULT_VENDOR.upper()
+        and str(parsed["product_id"]).upper() == DEFAULT_PRODUCT.upper()
+    )
+    return parsed
+
+
+def describe_usb_resource(resource: str, serial_filter: str | None = None) -> dict:
+    """Return a structured description for a USB VISA resource."""
+
+    parsed = parse_usb_resource(resource)
+    if serial_filter is not None:
+        parsed["matches_serial"] = _serial_matches(
+            str(parsed.get("serial", "")),
+            serial_filter,
+        )
+    return parsed
+
+
+def describe_usb_resources(
+    resources: list[str],
+    serial_filter: str | None = None,
+) -> list[dict]:
+    return [
+        describe_usb_resource(resource, serial_filter=serial_filter)
+        for resource in resources
+    ]
+
+
+def select_usb_resource(
+    resources: list[str],
+    *,
+    resource: str | None = None,
+    serial: str | None = None,
+) -> str:
+    """Select one USB resource without silently choosing among ambiguous scopes."""
+
+    if resource is not None:
+        if serial is not None:
+            parsed = parse_usb_resource(resource)
+            parsed_serial = str(parsed.get("serial", ""))
+            if parsed_serial and not _serial_matches(parsed_serial, serial):
+                raise VisaError(
+                    f"USB resource serial {parsed_serial!r} does not match "
+                    f"requested serial {serial!r}."
+                )
+        return resource
+
+    if serial is not None:
+        matches = [
+            item
+            for item in resources
+            if _serial_matches(str(parse_usb_resource(item).get("serial", "")), serial)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise VisaError(
+                f"Multiple USB resources match serial {serial!r}; specify resource."
+            )
+        raise VisaError(f"No USB resource found for serial {serial!r}.")
+
+    rigol_candidates = [
+        item
+        for item in resources
+        if bool(parse_usb_resource(item).get("is_rigol_dho_candidate"))
+    ]
+    if len(rigol_candidates) == 1:
+        return rigol_candidates[0]
+    if len(rigol_candidates) > 1:
+        raise VisaError(
+            "Multiple matching USB scope resources found; specify resource or serial."
+        )
+
+    if len(resources) == 1:
+        return resources[0]
+    if len(resources) > 1:
+        raise VisaError("Multiple VISA resources found; specify resource or serial.")
+    raise VisaError(
+        "No VISA instruments found. Check that the scope is powered on and connected."
+    )
+
+
+def _serial_matches(actual: str, expected: str) -> bool:
+    return actual.strip().upper() == expected.strip().upper()
+
+
 class VisaTransport(BaseTransport):
     def __init__(
         self,

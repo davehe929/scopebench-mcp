@@ -2,8 +2,8 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, status, setup, screen waveform capture, and MCP handler capture report tested. |
-| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Planned | Same SCPI driver should work through TCP transport once implemented. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, screen waveform capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -111,4 +111,107 @@ max_v: about 0.29697
 vpp_v: about 0.30379
 mean_v: about 0.14565
 ```
+
+### 2026-06-26 - DHO804D USB/VISA Task 1-3 Smoke Tests
+
+Validated connection targeting, configuration tools, and standalone screenshot on the DHO804D.
+
+Connection targeting passed:
+
+- `rigol_dho804d_visa.py list`
+- `rigol_dho804d_visa.py idn`
+- `rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR --serial DHO8N282100201 idn`
+- `scope_list()`
+- `scope_identify()`
+- `scope_identify(resource="USB0::0x1AB1::0x044D::DHO8N282100201::INSTR")`
+- `scope_identify(serial="DHO8N282100201")`
+
+Observed identity:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+```
+
+Configuration tools passed over USB/VISA:
+
+- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial="DHO8N282100201")`
+- `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial="DHO8N282100201")`
+- `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="DHO8N282100201")`
+- `scope_configure_acquisition(acquisition_type="normal", memory_depth="AUTO", serial="DHO8N282100201")`
+
+Hardware note:
+
+- On DHO804D firmware `00.01.05`, write probe ratio before channel scale. Writing `:CHANnel1:PROBe 10` after `:CHANnel1:SCALe 0.1` changed the effective scale readback to `1.000000E+00`; writing probe first then scale produced `channel_scale: 1.000000E-01`.
+
+Screenshot tools passed over USB/VISA:
+
+- `scope_acquire_screen(channel=1, points=1000, screenshot_method="display_png", serial="DHO8N282100201")`
+- `scope_screenshot(screenshot_method="display_png", serial="DHO8N282100201")`
+
+Observed files:
+
+- `captures\hardware_smoke_usb_task3_acquire\metadata.json`
+- `captures\hardware_smoke_usb_task3_acquire\waveform.csv`
+- `captures\hardware_smoke_usb_task3_acquire\preview.png`
+- `captures\hardware_smoke_usb_task3_acquire\screen.png`
+- `captures\hardware_smoke_usb_task3_screen_only\metadata.json`
+- `captures\hardware_smoke_usb_task3_screen_only\screen.png`
+
+Observed image sizes:
+
+```text
+captures\hardware_smoke_usb_task3_acquire\screen.png: 84911 bytes
+captures\hardware_smoke_usb_task3_acquire\preview.png: 6641 bytes
+captures\hardware_smoke_usb_task3_screen_only\screen.png: 80543 bytes
+```
+
+The instrument responded to `*IDN?` after screenshot capture.
+
+### 2026-06-26 - DHO804D LAN Task 4 Probe
+
+Initial physical LAN setup:
+
+```text
+Scope IP: 192.168.10.3
+PC Ethernet IP: 192.168.10.2/24
+Gateway on scope: 192.168.10.2
+Scope LAN status: CONNECTED
+Scope MAC: 00:19:AF:9E:BE:98
+```
+
+Observed behavior:
+
+- ICMP ping did not produce reliable replies.
+- `Test-NetConnection 192.168.10.3 -Port 5555` initially reported TCP connect success, but later bound-socket checks showed those connects were not proof of scope reachability.
+- The host had an active tunnel interface (`mihomo Meta Tunnel`) with source address `198.18.0.1`; unbound TCP probes could follow that route and create false positives.
+- When socket probes were bound to the PC Ethernet source address, ports `80`, `8080`, `111`, `5025`, and `5555` timed out.
+- Current NI/Ultra Sigma VISA resource discovery still listed only the USB resource.
+- LAN VISA attempts failed for:
+  - `TCPIP::192.168.10.3::INSTR`
+  - `TCPIP0::192.168.10.3::INSTR`
+  - `TCPIP0::192.168.10.3::inst0::INSTR`
+  - `TCPIP0::192.168.10.3::5555::SOCKET`
+  - `TCPIP0::192.168.10.3::5025::SOCKET`
+
+Follow-up isolated-subnet setup:
+
+```text
+Scope IP: 192.168.42.3
+PC Ethernet IP: 192.168.42.2/24
+Gateway on scope: 192.168.42.2
+Scope LAN status via front panel and USB SCPI: CONNECTED
+Scope MAC shown on front panel: 00:19:AF:9E:BE:98
+```
+
+Observed behavior on the isolated subnet:
+
+- USB/VISA queries confirmed the scope-reported LAN status and IP settings.
+- Bound ping from `192.168.42.2` to `192.168.42.3` failed.
+- The Windows neighbor table showed `192.168.42.3` as unreachable with MAC `00-00-00-00-00-00`, not the scope MAC.
+- Bound TCP probes to likely LAN control ports timed out.
+- Rebooting the scope cleared some LAN settings, so static IP persistence needs its own validation before claiming LAN stability.
+
+Current conclusion:
+
+The DHO804D LAN settings UI and USB SCPI LAN status can report `CONNECTED`, but direct PC-to-scope Ethernet did not produce a reliable L2/L3 path during this test. Do not mark LAN TCP SCPI as supported until the physical network path is proven with ARP/MAC visibility and then the correct LAN control protocol, raw socket setting, or VISA/LXI setup path is identified. Prefer a small switch/router or Wi-Fi client bridge for the next LAN smoke test instead of direct Ethernet.
 

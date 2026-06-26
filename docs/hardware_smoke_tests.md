@@ -19,6 +19,24 @@ Expected verified device identity:
 RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
 ```
 
+Connection targeting smoke tests:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR --serial DHO8N282100201 idn
+```
+
+MCP handler identify smoke tests:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_list; print(scope_list())"
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify())"
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(resource='USB0::0x1AB1::0x044D::DHO8N282100201::INSTR'))"
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(serial='DHO8N282100201'))"
+```
+
 Optional CSV output:
 
 ```powershell
@@ -48,6 +66,31 @@ python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope
 
 After this test, run `scope_identify` or `*IDN?` again to confirm the instrument remains responsive.
 
+MCP handler configuration smoke tests:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(source_channel=1, level_v=0.14, slope='positive', serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(acquisition_type='normal', memory_depth='AUTO', serial='DHO8N282100201'))"
+```
+
+Each configuration smoke test should return a `status` object with readback
+fields and should fail if the instrument SCPI error queue reports an error.
+
+Standalone screenshot smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(captures_dir='captures', capture_name='hardware_smoke_usb_screen_only', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+Expected screenshot files:
+
+- `captures\hardware_smoke_usb_screen_only\metadata.json`
+- `captures\hardware_smoke_usb_screen_only\screen.png`
+
 ## LAN TCP SCPI
 
 LAN behavior and the default raw-socket port must be verified against the DHO800 programming guide and real hardware.
@@ -64,7 +107,23 @@ Current MVP assumption:
 
 Before claiming LAN support for a model, verify at least:
 
+- host network path: ARP/neighbor table shows the scope MAC on the intended interface
 - `*IDN?`
 - `scope_status` equivalent queries
 - `scope_acquire_screen` equivalent waveform read
 - binary block reads with and without trailing newline terminators
+- rapid reconnect behavior with repeated open/query/close cycles
+
+On Windows direct-Ethernet tests, bind probes to the intended Ethernet source
+address, for example `ping -S <pc_ethernet_ip> <scope_ip>`. Unbound TCP probes
+can be misleading when VPN/proxy/tunnel adapters are active.
+
+Example handler probes after the scope LAN host and port are confirmed:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(transport='lan', host='192.168.1.80', port=5555))"
+python -c "from scope_mcp.tool_handlers import scope_status; print(scope_status(transport='lan', host='192.168.1.80', port=5555, channel=1))"
+python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(transport='lan', host='192.168.1.80', port=5555, channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_lan_ch1'))"
+python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(transport='lan', host='192.168.1.80', port=5555, capture_name='hardware_smoke_lan_screen_only'))"
+```

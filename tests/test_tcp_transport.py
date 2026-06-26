@@ -35,6 +35,33 @@ def run_one_shot_server(handler: Callable[[socket.socket], None]) -> tuple[str, 
     return address[0]
 
 
+def run_multi_connection_server(
+    handler: Callable[[socket.socket, int], None],
+    *,
+    connections: int,
+) -> tuple[str, int]:
+    ready = threading.Event()
+    address: list[tuple[str, int]] = []
+
+    def server_main() -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(("127.0.0.1", 0))
+            server.listen(connections)
+            address.append(server.getsockname())
+            ready.set()
+            for index in range(connections):
+                conn, _ = server.accept()
+                with conn:
+                    handler(conn, index)
+
+    thread = threading.Thread(target=server_main, daemon=True)
+    thread.start()
+    if not ready.wait(2):
+        raise RuntimeError("Test TCP server did not start.")
+    return address[0]
+
+
 class TCPTransportTests(unittest.TestCase):
     def test_query_writes_newline_and_reads_line(self) -> None:
         seen: list[bytes] = []
@@ -86,6 +113,28 @@ class TCPTransportTests(unittest.TestCase):
             self.assertEqual(transport.read_binary_block(), b"abcd")
         elapsed = time.monotonic() - started
         self.assertLess(elapsed, 0.25)
+
+    def test_query_can_reconnect_quickly(self) -> None:
+        seen: list[bytes] = []
+
+        def handler(conn: socket.socket, index: int) -> None:
+            seen.append(conn.recv(1024))
+            conn.sendall(f"RIGOL TECHNOLOGIES,DHO804D,SN{index},FW\n".encode("ascii"))
+
+        host, port = run_multi_connection_server(handler, connections=2)
+        responses = []
+        for _ in range(2):
+            with TCPTransport(host, port, timeout_s=1.0) as transport:
+                responses.append(transport.query("*IDN?"))
+
+        self.assertEqual(
+            responses,
+            [
+                "RIGOL TECHNOLOGIES,DHO804D,SN0,FW",
+                "RIGOL TECHNOLOGIES,DHO804D,SN1,FW",
+            ],
+        )
+        self.assertEqual(seen, [b"*IDN?\n", b"*IDN?\n"])
 
 
 if __name__ == "__main__":

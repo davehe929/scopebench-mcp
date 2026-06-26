@@ -9,12 +9,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
+    configure_acquisition,
+    configure_channel,
+    configure_timebase,
+    configure_trigger,
     identify,
     read_screen_waveform,
     read_status,
     setup_basic,
 )
 from fakes import FakeTransport
+
+
+class FailingBinaryTransport(FakeTransport):
+    def __init__(self) -> None:
+        super().__init__(binary_payload=[b"\x89PNG\r\n\x1a\nfallback"])
+        self.failures_remaining = 1
+
+    def read_binary_block(self, consume_terminator: bool = False) -> bytes:
+        if self.failures_remaining:
+            self.failures_remaining -= 1
+            self.commands.append("<BINARY_BLOCK>")
+            raise RuntimeError("simulated binary failure")
+        return super().read_binary_block(consume_terminator)
 
 
 class RigolDhoDriverTests(unittest.TestCase):
@@ -28,13 +45,17 @@ class RigolDhoDriverTests(unittest.TestCase):
             ":TRIGger:STATus?": "RUN",
             ":TRIGger:MODE?": "EDGE",
             ":TRIGger:EDGE:SOURce?": "CHAN1",
+            ":TRIGger:EDGE:SLOPe?": "POS",
             ":TRIGger:EDGE:LEVel?": "0.14",
             ":TIMebase:MAIN:SCALe?": "0.001",
+            ":TIMebase:MAIN:OFFSet?": "0",
+            ":ACQuire:TYPE?": "NORM",
             ":ACQuire:MDEPth?": "AUTO",
             ":CHANnel1:DISPlay?": "1",
             ":CHANnel1:SCALe?": "0.05",
             ":CHANnel1:OFFSet?": "0",
             ":CHANnel1:COUPling?": "DC",
+            ":CHANnel1:PROBe?": "10",
         }
         status = read_status(FakeTransport(responses), channel=1)
         self.assertEqual(status["trigger_status"], "RUN")
@@ -63,12 +84,72 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertIn(":WAVeform:DATA?", transport.commands)
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
 
+    def test_configure_channel_writes_commands_and_checks_errors(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        configure_channel(
+            transport,
+            channel=1,
+            enabled=True,
+            coupling="dc",
+            scale_v_per_div=0.1,
+            offset_v=-0.02,
+            probe_ratio=10,
+        )
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":CHANnel1:DISPlay ON",
+                ":CHANnel1:COUPling DC",
+                ":CHANnel1:PROBe 10",
+                ":CHANnel1:SCALe 0.1",
+                ":CHANnel1:OFFSet -0.02",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_configure_timebase_trigger_and_acquisition(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        configure_timebase(transport, scale_s_per_div=0.002, offset_s=0)
+        configure_trigger(transport, source_channel=1, level_v=0.14, slope="positive")
+        configure_acquisition(
+            transport,
+            acquisition_type="average",
+            memory_depth="AUTO",
+            averages=16,
+        )
+        self.assertIn(":TIMebase:MAIN:SCALe 0.002", transport.commands)
+        self.assertIn(":TRIGger:EDGE:SOURce CHANnel1", transport.commands)
+        self.assertIn(":TRIGger:EDGE:SLOPe POSitive", transport.commands)
+        self.assertIn(":ACQuire:TYPE AVERage", transport.commands)
+        self.assertIn(":ACQuire:AVERages 16", transport.commands)
+
+    def test_configure_channel_raises_on_error_queue(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
+        with self.assertRaisesRegex(Exception, "SCPI errors"):
+            configure_channel(transport, channel=1, scale_v_per_div=0.1)
+
     def test_capture_screen_image_prefers_display_png(self) -> None:
         transport = FakeTransport(binary_payload=b"\x89PNG\r\n\x1a\nfake")
         image, method = capture_screen_image(transport)
         self.assertEqual(image, b"\x89PNG\r\n\x1a\nfake")
         self.assertEqual(method, "display_png")
         self.assertEqual(transport.commands, [":DISPlay:DATA? PNG", "<BINARY_BLOCK>"])
+
+    def test_capture_screen_image_falls_back_after_failure(self) -> None:
+        transport = FailingBinaryTransport()
+        image, method = capture_screen_image(transport)
+        self.assertEqual(image, b"\x89PNG\r\n\x1a\nfallback")
+        self.assertEqual(method, "display")
+        self.assertEqual(
+            transport.commands,
+            [
+                ":DISPlay:DATA? PNG",
+                "<BINARY_BLOCK>",
+                ":DISPlay:DATA?",
+                "<BINARY_BLOCK>",
+            ],
+        )
 
     def test_capture_screen_image_rejects_unknown_method(self) -> None:
         with self.assertRaisesRegex(ValueError, "screenshot method"):

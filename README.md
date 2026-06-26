@@ -77,7 +77,20 @@ The initial MCP tools are:
 - `scope_list`
 - `scope_identify`
 - `scope_status`
+- `scope_configure_channel`
+- `scope_configure_timebase`
+- `scope_configure_trigger`
+- `scope_configure_acquisition`
 - `scope_acquire_screen`
+- `scope_screenshot`
+
+For USB/VISA targets, `scope_list` returns parsed resource metadata when
+available, including vendor ID, product ID, and USB serial. The MCP tools accept
+an optional `serial` argument. When `serial` is provided, the resource string is
+used only as the address and `*IDN?` is used as the final identity check.
+If multiple matching USB scopes are connected and neither `resource` nor
+`serial` is provided, the MCP layer asks for an explicit target instead of
+silently selecting one.
 
 The DHO804D compatibility CLI remains available through the module path:
 
@@ -86,6 +99,13 @@ python src\scope_mcp\drivers\rigol_dho804d_visa.py list
 python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
 python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
 python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
+```
+
+The compatibility CLI keeps the same default behavior and also accepts an
+optional serial check:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
 ```
 
 ## Existing Assets Imported

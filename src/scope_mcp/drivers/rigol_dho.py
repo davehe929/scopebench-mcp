@@ -16,8 +16,11 @@ STATUS_QUERIES = [
     ("trigger_status", ":TRIGger:STATus?"),
     ("trigger_mode", ":TRIGger:MODE?"),
     ("trigger_source", ":TRIGger:EDGE:SOURce?"),
+    ("trigger_slope", ":TRIGger:EDGE:SLOPe?"),
     ("trigger_level", ":TRIGger:EDGE:LEVel?"),
     ("time_scale", ":TIMebase:MAIN:SCALe?"),
+    ("time_offset", ":TIMebase:MAIN:OFFSet?"),
+    ("acq_type", ":ACQuire:TYPE?"),
     ("acq_depth", ":ACQuire:MDEPth?"),
 ]
 
@@ -33,6 +36,7 @@ def read_status(scope: BaseTransport, channel: int) -> dict[str, str]:
         ("channel_scale", f":CHANnel{channel}:SCALe?"),
         ("channel_offset", f":CHANnel{channel}:OFFSet?"),
         ("channel_coupling", f":CHANnel{channel}:COUPling?"),
+        ("channel_probe", f":CHANnel{channel}:PROBe?"),
     ]
     with scope.locked():
         return {label: scope.query(command) for label, command in checks}
@@ -86,6 +90,171 @@ def setup_basic(scope: BaseTransport, channel: int, check_errors: bool = False) 
                     "Instrument reported SCPI errors after setup: "
                     + "; ".join(errors)
                 )
+
+
+def configure_channel(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    enabled: bool | None = None,
+    coupling: str | None = None,
+    scale_v_per_div: float | None = None,
+    offset_v: float | None = None,
+    probe_ratio: float | None = None,
+) -> None:
+    commands: list[str] = []
+    if enabled is not None:
+        commands.append(f":CHANnel{channel}:DISPlay {_bool_on_off(enabled)}")
+    if coupling is not None:
+        commands.append(f":CHANnel{channel}:COUPling {_normalize_choice(coupling, _COUPLINGS)}")
+    if probe_ratio is not None:
+        _require_positive(probe_ratio, "probe_ratio")
+        commands.append(f":CHANnel{channel}:PROBe {probe_ratio:g}")
+    if scale_v_per_div is not None:
+        _require_positive(scale_v_per_div, "scale_v_per_div")
+        commands.append(f":CHANnel{channel}:SCALe {scale_v_per_div:g}")
+    if offset_v is not None:
+        commands.append(f":CHANnel{channel}:OFFSet {offset_v:g}")
+    _write_checked(scope, commands)
+
+
+def configure_timebase(
+    scope: BaseTransport,
+    *,
+    scale_s_per_div: float | None = None,
+    offset_s: float | None = None,
+) -> None:
+    commands: list[str] = []
+    if scale_s_per_div is not None:
+        _require_positive(scale_s_per_div, "scale_s_per_div")
+        commands.append(":TIMebase:MODE MAIN")
+        commands.append(f":TIMebase:MAIN:SCALe {scale_s_per_div:g}")
+    if offset_s is not None:
+        commands.append(f":TIMebase:MAIN:OFFSet {offset_s:g}")
+    _write_checked(scope, commands)
+
+
+def configure_trigger(
+    scope: BaseTransport,
+    *,
+    source_channel: int | None = None,
+    source: str | None = None,
+    level_v: float | None = None,
+    slope: str | None = None,
+    mode: str | None = "EDGE",
+) -> None:
+    commands: list[str] = []
+    if mode is not None:
+        commands.append(f":TRIGger:MODE {_normalize_choice(mode, _TRIGGER_MODES)}")
+    if source_channel is not None and source is not None:
+        raise ValueError("Specify source_channel or source, not both.")
+    if source_channel is not None:
+        commands.append(f":TRIGger:EDGE:SOURce CHANnel{source_channel}")
+    if source is not None:
+        commands.append(f":TRIGger:EDGE:SOURce {_normalize_trigger_source(source)}")
+    if slope is not None:
+        commands.append(f":TRIGger:EDGE:SLOPe {_normalize_choice(slope, _SLOPES)}")
+    if level_v is not None:
+        commands.append(f":TRIGger:EDGE:LEVel {level_v:g}")
+    _write_checked(scope, commands)
+
+
+def configure_acquisition(
+    scope: BaseTransport,
+    *,
+    acquisition_type: str | None = None,
+    memory_depth: str | int | None = None,
+    averages: int | None = None,
+) -> None:
+    commands: list[str] = []
+    if acquisition_type is not None:
+        commands.append(f":ACQuire:TYPE {_normalize_choice(acquisition_type, _ACQ_TYPES)}")
+    if memory_depth is not None:
+        commands.append(f":ACQuire:MDEPth {_normalize_memory_depth(memory_depth)}")
+    if averages is not None:
+        if averages <= 0:
+            raise ValueError("averages must be positive.")
+        commands.append(f":ACQuire:AVERages {averages}")
+    _write_checked(scope, commands)
+
+
+def _write_checked(scope: BaseTransport, commands: list[str]) -> None:
+    with scope.locked():
+        clear_status(scope)
+        for command in commands:
+            scope.write(command + "\n")
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors after configuration: "
+                + "; ".join(errors)
+            )
+
+
+_COUPLINGS = {
+    "AC": "AC",
+    "DC": "DC",
+    "GND": "GND",
+    "GROUND": "GND",
+}
+_TRIGGER_MODES = {
+    "EDGE": "EDGE",
+}
+_SLOPES = {
+    "POSITIVE": "POSitive",
+    "POS": "POSitive",
+    "RISING": "POSitive",
+    "NEGATIVE": "NEGative",
+    "NEG": "NEGative",
+    "FALLING": "NEGative",
+}
+_ACQ_TYPES = {
+    "NORMAL": "NORMal",
+    "NORM": "NORMal",
+    "AVERAGE": "AVERage",
+    "AVER": "AVERage",
+    "PEAK": "PEAK",
+    "HIGH_RESOLUTION": "HRESolution",
+    "HIGHRESOLUTION": "HRESolution",
+    "HRESOLUTION": "HRESolution",
+    "HRES": "HRESolution",
+}
+
+
+def _normalize_choice(value: str, choices: dict[str, str]) -> str:
+    key = value.replace("-", "_").strip().upper()
+    if key not in choices:
+        raise ValueError(f"Unsupported value {value!r}.")
+    return choices[key]
+
+
+def _normalize_trigger_source(source: str) -> str:
+    normalized = source.replace(" ", "").strip().upper()
+    if normalized.startswith("CH"):
+        suffix = normalized.removeprefix("CHANNEL").removeprefix("CHAN").removeprefix("CH")
+        if suffix.isdigit():
+            return f"CHANnel{suffix}"
+    raise ValueError(f"Unsupported trigger source {source!r}.")
+
+
+def _normalize_memory_depth(memory_depth: str | int) -> str:
+    if isinstance(memory_depth, int):
+        if memory_depth <= 0:
+            raise ValueError("memory_depth must be positive.")
+        return str(memory_depth)
+    normalized = memory_depth.strip().upper()
+    if normalized == "AUTO":
+        return "AUTO"
+    return normalized
+
+
+def _bool_on_off(value: bool) -> str:
+    return "ON" if value else "OFF"
+
+
+def _require_positive(value: float, label: str) -> None:
+    if value <= 0:
+        raise ValueError(f"{label} must be positive.")
 
 
 def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Waveform:

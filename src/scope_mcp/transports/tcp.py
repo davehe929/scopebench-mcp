@@ -32,8 +32,13 @@ class TCPTransport(BaseTransport):
 
     def close(self) -> None:
         if self.sock is not None:
-            self.sock.close()
+            sock = self.sock
             self.sock = None
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
 
     def _socket(self) -> socket.socket:
         if self.sock is None:

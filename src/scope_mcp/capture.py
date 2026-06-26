@@ -103,11 +103,60 @@ def write_capture_report(
     return report
 
 
+def write_screenshot_report(
+    root: Path,
+    image: bytes,
+    *,
+    capture_name: str | None = None,
+    instrument: dict[str, str] | None = None,
+    resource: str = "",
+    image_format: str = "png",
+    screenshot_method: str | None = None,
+) -> dict:
+    directory = root / (capture_name or default_screenshot_name(resource))
+    directory.mkdir(parents=True, exist_ok=True)
+
+    metadata_path = directory / "metadata.json"
+    screen_path = directory / f"screen.{image_format.lower()}"
+    screen_path.write_bytes(image)
+
+    files = {
+        "directory": str(directory),
+        "metadata": str(metadata_path),
+        "screen_image": str(screen_path),
+    }
+    metadata = {
+        "schema_version": 1,
+        "instrument": instrument or {},
+        "source": {
+            "resource": resource,
+        },
+        "screen_image": {
+            "format": image_format.lower(),
+            "method": screenshot_method or "",
+            "path": str(screen_path),
+        },
+        "files": files,
+    }
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return files
+
+
 def default_capture_name(waveform: Waveform) -> str:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     resource = re.sub(r"[^A-Za-z0-9]+", "_", waveform.resource).strip("_").lower()
     resource_part = resource[:32] if resource else "scope"
     return f"{timestamp}_{resource_part}_ch{waveform.channel}"
+
+
+def default_screenshot_name(resource: str = "") -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    resource = re.sub(r"[^A-Za-z0-9]+", "_", resource).strip("_").lower()
+    resource_part = resource[:32] if resource else "scope"
+    return f"{timestamp}_{resource_part}_screen"
 
 
 def render_waveform_preview_png(

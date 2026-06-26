@@ -23,7 +23,30 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_list`
   - `scope_identify`
   - `scope_status`
+  - `scope_configure_channel`
+  - `scope_configure_timebase`
+  - `scope_configure_trigger`
+  - `scope_configure_acquisition`
   - `scope_acquire_screen`
+  - `scope_screenshot`
+- Task 1 connection targeting local implementation:
+  - USB resource parsing for vendor ID, product ID, serial, interface, and RIGOL DHO candidate flag.
+  - MCP tools accept optional `serial` for USB targeting and verify requested serial against `*IDN?` after opening.
+  - MCP USB auto-selection refuses ambiguous multi-scope candidates unless `resource` or `serial` is provided.
+  - Compatibility CLI keeps existing defaults and adds optional `--serial`.
+- Task 2 configuration local implementation:
+  - Channel, timebase, trigger, and acquisition handlers.
+  - Configuration batches clear status, check the SCPI error queue, and return readback status.
+- Task 3 screenshot local implementation:
+  - Standalone `scope_screenshot` writes `metadata.json` and `screen.png` without waveform CSV.
+  - `scope_acquire_screen` still treats screenshot failure as non-fatal for waveform capture.
+- Task 4 LAN/TCP local implementation:
+  - TCP client close performs best-effort shutdown before close.
+  - Fake TCP tests cover rapid repeated open/query/close cycles.
+  - DHO804D LAN front-panel/static-IP setup was attempted, but direct
+    PC-to-scope Ethernet did not produce a reliable ARP path in the latest
+    isolated-subnet test. Earlier apparent TCP connects were invalidated by a
+    host tunnel route. See `docs/compatibility_matrix.md`.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -76,10 +99,23 @@ Current code fixes the host-side issue by reading exactly the advertised IEEE 48
 
 Resume from the "Next Five-Task Execution Plan" in `docs/roadmap.md`.
 
-Start with:
+Current local status:
+
+- Task 1 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
+- Task 2 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
+- Task 3 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
+- Task 4 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
+- Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
+- Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
+- Commits: pending.
+
+Current hardware validation queue:
 
 ```text
 Task 1/5 - Connection Targeting And Discovery
+Task 2/5 - Configuration Tools
+Task 3/5 - Screenshot And Capture Tool Polishing
+Task 4/5 - LAN TCP SCPI Validation
 ```
 
 Working loop for each task:

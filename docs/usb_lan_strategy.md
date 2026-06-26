@@ -70,6 +70,15 @@ Short-term decision:
 - Send SCPI commands terminated with `\n`.
 - Make the port configurable.
 - Use `5555` as the initial default only until DHO800 raw-socket behavior is verified against the programming guide and real hardware.
+- Close raw TCP client sockets with a best-effort shutdown before close.
+- Keep no-hardware tests covering repeated short open/query/close cycles. If real hardware refuses rapid reconnects, document the observed cooldown or single-client behavior and add retry/backoff at the handler layer rather than assuming client-side `SO_REUSEADDR` is sufficient.
+
+Direct Ethernet note:
+
+- Treat PC-to-scope direct Ethernet as a hardware/network smoke-test variable, not as the recommended default topology.
+- When testing direct Ethernet on Windows, bind probe sockets or `ping -S` to the intended Ethernet source IP so VPN/proxy/tunnel routes cannot create false positives.
+- Confirm the Windows neighbor/ARP table shows the scope MAC before interpreting TCP connect results.
+- For repeatable remote bench setups, prefer a small switch/router or Wi-Fi client bridge so the scope, board-control host, camera, and MCP host share a normal LAN.
 
 ## v0 Recommendation
 

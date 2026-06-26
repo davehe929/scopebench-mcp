@@ -20,6 +20,7 @@ def create_server():
     def scope_list(
         transport: str = "usb",
         resource: str | None = None,
+        serial: str | None = None,
         host: str | None = None,
         port: int = 5555,
         timeout_ms: int = 5000,
@@ -29,6 +30,7 @@ def create_server():
         return tool_handlers.scope_list(
             transport=transport,
             resource=resource,
+            serial=serial,
             host=host,
             port=port,
             timeout_ms=timeout_ms,
@@ -38,6 +40,7 @@ def create_server():
     def scope_identify(
         transport: str = "usb",
         resource: str | None = None,
+        serial: str | None = None,
         host: str | None = None,
         port: int = 5555,
         timeout_ms: int = 5000,
@@ -47,6 +50,7 @@ def create_server():
         return tool_handlers.scope_identify(
             transport=transport,
             resource=resource,
+            serial=serial,
             host=host,
             port=port,
             timeout_ms=timeout_ms,
@@ -57,6 +61,7 @@ def create_server():
         channel: int = 1,
         transport: str = "usb",
         resource: str | None = None,
+        serial: str | None = None,
         host: str | None = None,
         port: int = 5555,
         timeout_ms: int = 5000,
@@ -67,6 +72,125 @@ def create_server():
             channel=channel,
             transport=transport,
             resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_configure_channel(
+        channel: int = 1,
+        enabled: bool | None = None,
+        coupling: str | None = None,
+        scale_v_per_div: float | None = None,
+        offset_v: float | None = None,
+        probe_ratio: float | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure common channel settings and read back status."""
+
+        return tool_handlers.scope_configure_channel(
+            channel=channel,
+            enabled=enabled,
+            coupling=coupling,
+            scale_v_per_div=scale_v_per_div,
+            offset_v=offset_v,
+            probe_ratio=probe_ratio,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_configure_timebase(
+        scale_s_per_div: float | None = None,
+        offset_s: float | None = None,
+        channel: int = 1,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure main timebase settings and read back status."""
+
+        return tool_handlers.scope_configure_timebase(
+            scale_s_per_div=scale_s_per_div,
+            offset_s=offset_s,
+            channel=channel,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_configure_trigger(
+        source_channel: int | None = None,
+        source: str | None = None,
+        level_v: float | None = None,
+        slope: str | None = None,
+        mode: str | None = "EDGE",
+        channel: int = 1,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure edge trigger settings and read back status."""
+
+        return tool_handlers.scope_configure_trigger(
+            source_channel=source_channel,
+            source=source,
+            level_v=level_v,
+            slope=slope,
+            mode=mode,
+            channel=channel,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_configure_acquisition(
+        acquisition_type: str | None = None,
+        memory_depth: str | int | None = None,
+        averages: int | None = None,
+        channel: int = 1,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure acquisition mode/depth and read back status."""
+
+        return tool_handlers.scope_configure_acquisition(
+            acquisition_type=acquisition_type,
+            memory_depth=memory_depth,
+            averages=averages,
+            channel=channel,
+            transport=transport,
+            resource=resource,
+            serial=serial,
             host=host,
             port=port,
             timeout_ms=timeout_ms,
@@ -80,6 +204,7 @@ def create_server():
         capture_name: str | None = None,
         transport: str = "usb",
         resource: str | None = None,
+        serial: str | None = None,
         host: str | None = None,
         port: int = 5555,
         timeout_ms: int = 5000,
@@ -95,10 +220,37 @@ def create_server():
             capture_name=capture_name,
             transport=transport,
             resource=resource,
+            serial=serial,
             host=host,
             port=port,
             timeout_ms=timeout_ms,
             include_screenshot=include_screenshot,
+            screenshot_method=screenshot_method,
+        )
+
+    @mcp.tool()
+    def scope_screenshot(
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+        screenshot_method: str = "auto",
+    ) -> dict:
+        """Capture the current oscilloscope screen image only."""
+
+        return tool_handlers.scope_screenshot(
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
             screenshot_method=screenshot_method,
         )
 

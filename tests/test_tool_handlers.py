@@ -13,8 +13,13 @@ from fakes import FakeTransport
 from scope_mcp.tool_handlers import (
     parse_idn,
     scope_acquire_screen,
+    scope_configure_acquisition,
+    scope_configure_channel,
+    scope_configure_timebase,
+    scope_configure_trigger,
     scope_identify,
     scope_list,
+    scope_screenshot,
     scope_status,
 )
 
@@ -25,13 +30,18 @@ def make_responses() -> dict[str, str]:
         ":TRIGger:STATus?": "RUN",
         ":TRIGger:MODE?": "EDGE",
         ":TRIGger:EDGE:SOURce?": "CHAN1",
+        ":TRIGger:EDGE:SLOPe?": "POS",
         ":TRIGger:EDGE:LEVel?": "0.14",
         ":TIMebase:MAIN:SCALe?": "0.001",
+        ":TIMebase:MAIN:OFFSet?": "0",
+        ":ACQuire:TYPE?": "NORM",
         ":ACQuire:MDEPth?": "AUTO",
         ":CHANnel1:DISPlay?": "1",
         ":CHANnel1:SCALe?": "0.05",
         ":CHANnel1:OFFSet?": "0",
         ":CHANnel1:COUPling?": "DC",
+        ":CHANnel1:PROBe?": "10",
+        ":SYSTem:ERRor?": '0,"No error"',
         ":WAVeform:PREamble?": "0,0,4,0,0.001,0,0,0.1,0,0",
     }
 
@@ -69,6 +79,62 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(result["resources"], [])
         self.assertIn("requires an explicit host", result["error"])
 
+    def test_scope_list_usb_returns_parsed_resource_metadata(self) -> None:
+        result = scope_list(
+            resource_lister=lambda: [
+                "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
+                "USB0::0x1234::0x5678::OTHER::INSTR",
+            ]
+        )
+        self.assertEqual(result["transport"], "usb")
+        self.assertEqual(result["resources"][0]["serial"], "DHO8N282100201")
+        self.assertEqual(result["resources"][0]["vendor_id"], "0x1AB1")
+        self.assertTrue(result["resources"][0]["is_rigol_dho_candidate"])
+        self.assertFalse(result["resources"][1]["is_rigol_dho_candidate"])
+
+    def test_scope_identify_selects_usb_resource_by_serial(self) -> None:
+        targets = []
+
+        def factory(target: dict) -> FakeTransport:
+            targets.append(target)
+            return FakeTransport(
+                make_responses() | {"*IDN?": "RIGOL TECHNOLOGIES,DHO804D,SN_B,FW"},
+                resource=target["resource"],
+            )
+
+        result = scope_identify(
+            serial="SN_B",
+            resource_lister=lambda: [
+                "USB0::0x1AB1::0x044D::SN_A::INSTR",
+                "USB0::0x1AB1::0x044D::SN_B::INSTR",
+            ],
+            transport_factory=factory,
+        )
+        self.assertEqual(targets[0]["resource"], "USB0::0x1AB1::0x044D::SN_B::INSTR")
+        self.assertEqual(result["instrument"]["serial"], "SN_B")
+
+    def test_scope_identify_rejects_idn_serial_mismatch(self) -> None:
+        with self.assertRaisesRegex(ValueError, "does not match requested serial"):
+            scope_identify(
+                resource="USB0::0x1AB1::0x044D::SN_A::INSTR",
+                serial="SN_A",
+                transport_factory=lambda target: FakeTransport(
+                    make_responses()
+                    | {"*IDN?": "RIGOL TECHNOLOGIES,DHO804D,SN_B,FW"},
+                    resource=target["resource"],
+                ),
+            )
+
+    def test_scope_identify_rejects_multiple_usb_candidates_without_target(self) -> None:
+        with self.assertRaisesRegex(ValueError, "specify resource or serial"):
+            scope_identify(
+                resource_lister=lambda: [
+                    "USB0::0x1AB1::0x044D::SN_A::INSTR",
+                    "USB0::0x1AB1::0x044D::SN_B::INSTR",
+                ],
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
     def test_fake_transport_reports_unexpected_query(self) -> None:
         with self.assertRaisesRegex(KeyError, "unexpected query"):
             FakeTransport().query(":UNKNOWN?")
@@ -81,6 +147,53 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(result["channel"], 1)
         self.assertEqual(result["status"]["trigger_status"], "RUN")
         self.assertEqual(result["status"]["channel_scale"], "0.05")
+
+    def test_scope_configure_channel_writes_and_reads_back(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_configure_channel(
+            channel=1,
+            enabled=True,
+            coupling="dc",
+            scale_v_per_div=0.1,
+            offset_v=0,
+            probe_ratio=10,
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["status"]["channel_coupling"], "DC")
+        self.assertIn(":CHANnel1:SCALe 0.1", transport.commands)
+        self.assertIn(":SYSTem:ERRor?", transport.commands)
+
+    def test_scope_configure_timebase_trigger_and_acquisition_handlers(self) -> None:
+        transport = FakeTransport(make_responses())
+        scope_configure_timebase(
+            scale_s_per_div=0.002,
+            offset_s=0,
+            transport_factory=lambda target: transport,
+        )
+        scope_configure_trigger(
+            source_channel=1,
+            level_v=0.14,
+            slope="positive",
+            transport_factory=lambda target: transport,
+        )
+        result = scope_configure_acquisition(
+            acquisition_type="normal",
+            memory_depth="AUTO",
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["status"]["acq_depth"], "AUTO")
+        self.assertIn(":TIMebase:MAIN:SCALe 0.002", transport.commands)
+        self.assertIn(":TRIGger:EDGE:LEVel 0.14", transport.commands)
+        self.assertIn(":ACQuire:TYPE NORMal", transport.commands)
+
+    def test_scope_configure_channel_reports_error_queue(self) -> None:
+        responses = make_responses() | {":SYSTem:ERRor?": '-100,"Command error"'}
+        with self.assertRaisesRegex(Exception, "SCPI errors"):
+            scope_configure_channel(
+                channel=1,
+                scale_v_per_div=0.1,
+                transport_factory=lambda target: FakeTransport(responses),
+            )
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -122,6 +235,25 @@ class ToolHandlerTests(unittest.TestCase):
                 points=100_001,
                 transport_factory=lambda target: FakeTransport(make_responses()),
             )
+
+    def test_scope_screenshot_writes_screen_only_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            transport = FakeTransport(
+                make_responses(),
+                binary_payload=b"\x89PNG\r\n\x1a\nscreen",
+            )
+            result = scope_screenshot(
+                captures_dir=tmpdir,
+                capture_name="screen_only",
+                screenshot_method="display_png",
+                transport_factory=lambda target: transport,
+            )
+            screen_path = Path(result["files"]["screen_image"])
+            metadata_path = Path(result["files"]["metadata"])
+            self.assertEqual(result["screenshot_method"], "display_png")
+            self.assertEqual(screen_path.read_bytes(), b"\x89PNG\r\n\x1a\nscreen")
+            self.assertTrue(metadata_path.exists())
+            self.assertNotIn(":WAVeform:DATA?", transport.commands)
 
 
 if __name__ == "__main__":

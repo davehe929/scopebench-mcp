@@ -12,6 +12,7 @@ import json
 from scope_mcp.capture import (
     render_waveform_preview_png,
     write_capture_report,
+    write_screenshot_report,
     write_waveform_csv,
 )
 from scope_mcp.models import Waveform
@@ -100,6 +101,24 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(metadata["files"]["waveform_csv"], str(csv_path))
             self.assertEqual(metadata["files"]["preview_image"], str(preview_path))
             self.assertEqual(metadata["files"]["screen_image"], str(screen_path))
+            self.assertEqual(metadata["screen_image"]["method"], "display_png")
+
+    def test_write_screenshot_report_outputs_image_and_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = write_screenshot_report(
+                Path(tmpdir),
+                b"\x89PNG\r\n\x1a\nfake",
+                capture_name="screen_only",
+                instrument={"model": "DHO804D"},
+                resource="USB0::SN::INSTR",
+                screenshot_method="display_png",
+            )
+            metadata_path = Path(files["metadata"])
+            screen_path = Path(files["screen_image"])
+            self.assertEqual(screen_path.read_bytes(), b"\x89PNG\r\n\x1a\nfake")
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["instrument"]["model"], "DHO804D")
+            self.assertEqual(metadata["source"]["resource"], "USB0::SN::INSTR")
             self.assertEqual(metadata["screen_image"]["method"], "display_png")
 
 

@@ -22,6 +22,18 @@ A connection target can be USB or LAN.
 
 Manual LAN host configuration is enough for v0. Auto-discovery can wait.
 
+For USB targets, `resource` is the transport address and `serial` is an identity
+constraint. If a USB VISA resource string contains a serial number, tools may
+use it as a fast pre-open filter. After opening a target with a requested
+`serial`, tools must query `*IDN?` and treat the IDN serial as authoritative. If
+the opened instrument does not match the requested serial, the tool should fail
+without continuing the operation.
+
+When neither `resource` nor `serial` is provided, USB tools may auto-select a
+single clear RIGOL DHO candidate. If multiple matching USB scope resources are
+present, tools should return a clear error asking the caller to specify
+`resource` or `serial`.
+
 ## Tool Candidates
 
 Implementation note: keep pure Python tool handlers separate from the MCP SDK wrapper. This allows tests to exercise tool behavior with a fake transport and no hardware.
@@ -30,7 +42,7 @@ Implementation note: keep pure Python tool handlers separate from the MCP SDK wr
 
 List discoverable scopes. For LAN v0, this may only validate configured hosts. For USB, use VISA resource discovery.
 
-Return all candidate resources rather than picking the first RIGOL instrument. Include raw resource strings and parsed serial numbers when available so users can target a specific scope.
+Return all candidate resources rather than picking the first RIGOL instrument. Include raw resource strings, vendor ID, product ID, parsed serial numbers, and candidate flags when available so users can target a specific scope.
 
 For LAN v0, return configured host/port targets with `verified: false` unless the tool actually opens a connection. This prevents callers from mistaking a configured LAN target for a tested connection.
 
@@ -52,6 +64,10 @@ Inputs:
 - scale_v_per_div
 - offset_v
 - probe_ratio
+
+Configuration tools should clear the instrument status before writing, check
+`:SYSTem:ERRor?` after the command batch, and return readback status. A reported
+SCPI error should fail the tool instead of being hidden.
 
 ### `scope_configure_timebase`
 
@@ -116,6 +132,9 @@ Return:
 - instrument identity
 
 This can be useful when the user or AI agent needs a quick visual state check.
+It should use the same screenshot methods as `scope_acquire_screen`: `auto`,
+`display_png`, `display`, and `save_image_png`. Unlike `scope_acquire_screen`,
+this standalone tool does not read waveform samples or write waveform CSV data.
 
 ### `scope_measure`
 
