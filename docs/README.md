@@ -33,6 +33,9 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `open_source_release_strategy.md`
   Private-development/public-release strategy, GitHub platform choice, Apache-2.0 license decision, and clean public history policy.
 
+- `release_dry_run_20260626.md`
+  Local pre-release dry-run record for the USB/VISA MVP checkpoint.
+
 ## Examples
 
 - `../examples/mcp_client_config.json`
