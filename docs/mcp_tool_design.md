@@ -135,6 +135,12 @@ For DHO800, memory capture uses `:WAVeform:MODE RAW`, `:WAVeform:FORMat BYTE`,
 `:WAVeform:DATA?`. The DHO800 programming guide requires RAW memory reads to
 be performed while the oscilloscope is stopped.
 
+When a tool checks `:SYSTem:ERRor?` immediately after a RAW binary block read,
+the binary block reader should consume an optional trailing terminator first.
+The verified DHO804D LAN TCP path can leave a newline after `:WAVeform:DATA?`;
+if not consumed, the next text query may see an empty line before the real SCPI
+response.
+
 Future versions may add chunk progress reporting and larger multi-chunk memory
 captures once timeout and UX behavior are validated.
 

@@ -198,3 +198,26 @@ python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_scr
 
 On the verified DHO804D, raw TCP SCPI answered on port `5555`; port `5025`
 refused connections.
+
+LAN parity smoke can then exercise the same tool surface already validated over
+USB/VISA:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty'], transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope='positive', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(channel=1, acquisition_type='normal', memory_depth='AUTO', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+```
+
+Optional LAN stopped-memory smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_acquire_memory, scope_control; print(scope_acquire_memory(channel=1, points=5000, captures_dir='captures', capture_name='hardware_smoke_lan_memory_ch1', stop_before_capture=True, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+```
+
+The memory smoke test intentionally stops acquisition and should restore RUN
+afterward.

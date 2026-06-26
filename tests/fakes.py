@@ -18,6 +18,7 @@ class FakeTransport(BaseTransport):
             self.binary_payloads = [binary_payload]
         self.resource = resource
         self.commands: list[str] = []
+        self.binary_reads: list[bool] = []
         self.opened = False
 
     def open(self) -> None:
@@ -43,6 +44,7 @@ class FakeTransport(BaseTransport):
 
     def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         self.commands.append("<BINARY_BLOCK>")
+        self.binary_reads.append(consume_terminator)
         if not self.binary_payloads:
             raise RuntimeError("FakeTransport: no binary payload available")
         return self.binary_payloads.pop(0)

@@ -92,6 +92,8 @@ This file records the current state of the `scope-mcp` implementation so future 
     `stop_before_capture=True` to explicitly send `:STOP` first.
   - Writes `metadata.json`, `waveform.csv`, and `preview.png`; the tool
     response returns only summary metadata and file paths.
+  - RAW memory capture consumes the binary block terminator before checking
+    `:SYSTem:ERRor?`, which is required for the verified DHO804D LAN TCP path.
 - `scope_control` local implementation:
   - Supports `run`, `stop`, and `single` acquisition actions.
   - Checks the SCPI error queue after the root command, waits briefly, and
@@ -116,6 +118,12 @@ This file records the current state of the `scope-mcp` implementation so future 
   - MCP handler `scope_identify` and `scope_status` passed with
     `transport="lan"`, `host="192.168.42.3"`, `port=5555`, and serial
     `DHO8N282100201`.
+  - LAN parity smoke passed for status, measurement, channel/timebase/trigger/
+    acquisition configuration, run/stop/run control, screenshot, screen
+    waveform capture, and 5000-point stopped memory capture.
+  - LAN binary block screenshot and waveform capture passed, and the instrument
+    responded to `*IDN?` afterward.
+  - The scope was restored to RUN after the stopped-memory smoke test.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -181,7 +189,7 @@ Current local status:
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
-- Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`.
+- Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
 - Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` commit pending.
 
 Current hardware validation queue:

@@ -131,6 +131,7 @@ class RigolDhoDriverTests(unittest.TestCase):
                 ":SYSTem:ERRor?",
             ],
         )
+        self.assertEqual(transport.binary_reads, [True])
 
     def test_configure_channel_writes_commands_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})

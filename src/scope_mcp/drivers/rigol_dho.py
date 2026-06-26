@@ -478,7 +478,7 @@ def read_memory_waveform(
 
         preamble = scope.query(":WAVeform:PREamble?")
         scope.write(":WAVeform:DATA?\n")
-        payload = scope.read_binary_block()
+        payload = scope.read_binary_block(consume_terminator=True)
         errors = read_system_errors(scope)
         if errors:
             raise RigolDhoError(

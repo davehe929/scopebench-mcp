@@ -286,6 +286,64 @@ Important notes:
   the address. For DHO804D bring-up, use USB/VISA to write the static LAN
   settings, send `:LAN:APPLy`, read back `:LAN:*?` fields, then test LAN.
 
+### 2026-06-27 - DHO804D LAN MCP Parity Smoke Test
+
+Validated that the implemented MCP tools used over USB/VISA also work over the
+verified DHO804D LAN raw TCP SCPI path.
+
+Target:
+
+```text
+transport: lan
+host: 192.168.42.3
+port: 5555
+serial: DHO8N282100201
+```
+
+Small command tools passed:
+
+- `scope_status(channel=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_measure(channel=1, measurements=["frequency", "period", "vpp", "mean", "rms", "duty"], transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope="positive", transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_configure_acquisition(channel=1, acquisition_type="normal", memory_depth="AUTO", transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_control(action="run" | "stop", channel=1, wait_s=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+
+Binary block tools passed:
+
+- `scope_screenshot(..., transport="lan", screenshot_method="display_png")`
+- `scope_acquire_screen(channel=1, points=1000, transport="lan", screenshot_method="display_png")`
+- `scope_acquire_memory(channel=1, points=5000, stop_before_capture=True, transport="lan")`
+
+Observed LAN capture files:
+
+```text
+captures\hardware_smoke_lan_screen_only\metadata.json
+captures\hardware_smoke_lan_screen_only\screen.png
+captures\hardware_smoke_lan_ch1\metadata.json
+captures\hardware_smoke_lan_ch1\waveform.csv
+captures\hardware_smoke_lan_ch1\preview.png
+captures\hardware_smoke_lan_ch1\screen.png
+captures\hardware_smoke_lan_memory_ch1\metadata.json
+captures\hardware_smoke_lan_memory_ch1\waveform.csv
+captures\hardware_smoke_lan_memory_ch1\preview.png
+```
+
+Observed measurement behavior:
+
+- `vpp`, `mean`, and `rms` returned valid values for the current bench state.
+- `frequency`, `period`, and `duty` returned DHO sentinel values
+  `9.9000E+37` and were correctly reported as `valid: false`.
+
+Implementation note:
+
+- The first LAN RAW memory attempt exposed a TCP binary-block terminator issue:
+  after `:WAVeform:DATA?`, the DHO804D can leave a trailing newline before the
+  next text query. `read_memory_waveform` now calls
+  `read_binary_block(consume_terminator=True)` before checking
+  `:SYSTem:ERRor?`. The retry passed, and the scope was restored to RUN.
+
 ### 2026-06-26 - DHO804D USB/VISA MCP Measurement Smoke Test
 
 Validated the current `scope_measure` MCP handler path over USB/VISA with serial
