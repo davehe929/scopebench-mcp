@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, screen waveform capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, instrument-side measurements, screen waveform capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
@@ -214,4 +214,44 @@ Observed behavior on the isolated subnet:
 Current conclusion:
 
 The DHO804D LAN settings UI and USB SCPI LAN status can report `CONNECTED`, but direct PC-to-scope Ethernet did not produce a reliable L2/L3 path during this test. Do not mark LAN TCP SCPI as supported until the physical network path is proven with ARP/MAC visibility and then the correct LAN control protocol, raw socket setting, or VISA/LXI setup path is identified. Prefer a small switch/router or Wi-Fi client bridge for the next LAN smoke test instead of direct Ethernet.
+
+### 2026-06-26 - DHO804D USB/VISA MCP Measurement Smoke Test
+
+Validated the current `scope_measure` MCP handler path over USB/VISA with serial
+targeting:
+
+```text
+scope_measure(
+  channel=1,
+  measurements=[
+    "frequency",
+    "period",
+    "vpp",
+    "vmax",
+    "vmin",
+    "mean",
+    "rms",
+    "duty",
+    "negative_duty",
+    "rise_time",
+    "fall_time",
+  ],
+  serial="DHO8N282100201",
+)
+```
+
+Observed identity:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+```
+
+Observed measurement behavior:
+
+- The DHO804D accepted all queried `:MEASure:ITEM? <item>,CHANnel1` commands.
+- With the current bench signal state, the instrument returned `9.9000E+37`
+  for each requested measurement.
+- `scope_measure` correctly returned those sentinel values with `valid: false`.
+- `:SYSTem:ERRor?` returned `0,"No error"` after the measurement smoke test.
+- The instrument responded to `*IDN?` after the measurement smoke test.
 

@@ -67,6 +67,9 @@ This file records the current state of the `scope-mcp` implementation so future 
     fall time aliases.
   - Returns raw values, parsed numeric values, units, SCPI item names, and
     validity flags for sentinel/invalid values.
+  - USB/VISA hardware smoke test passed on DHO804D serial `DHO8N282100201`.
+    Current bench signal state returned `9.9000E+37` sentinel values, correctly
+    reported as `valid: false`, with no SCPI errors.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -128,9 +131,9 @@ Current local status:
 - Task 5 skill, examples, release docs, Apache-2.0 license file, import checks, `compileall`, and `unittest`: complete.
 - Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
 - Final USB/VISA MVP smoke test: complete on DHO804D serial `DHO8N282100201`; see `docs/release_dry_run_20260626.md`.
-- `scope_measure` fake/no-hardware tests and docs: complete. USB/VISA hardware smoke test pending because the instrument was not visible to Windows/VISA during implementation.
+- `scope_measure` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` commit pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test doc commit pending.
 
 Current hardware validation queue:
 
