@@ -357,21 +357,81 @@ def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Wav
             scope.write(command + "\n")
 
         preamble = scope.query(":WAVeform:PREamble?")
-        parts = preamble.split(",")
-        fmt = int(parts[0])
-        returned_points = int(parts[2])
-        x_increment = float(parts[4])
-        y_increment = float(parts[7])
-        y_origin = float(parts[8])
-        y_reference = float(parts[9])
-
-        if fmt != 0:
-            raise RigolDhoError(f"Expected BYTE waveform format, got preamble format {fmt}")
 
         scope.write(":WAVeform:DATA?\n")
         payload = scope.read_binary_block()
 
+    return _waveform_from_byte_payload(scope, channel, preamble, payload)
+
+
+def read_memory_waveform(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    start: int = 1,
+    points: int = 10_000,
+    stop_before_capture: bool = False,
+) -> Waveform:
+    if start <= 0:
+        raise ValueError("start must be positive.")
+    if points <= 0:
+        raise ValueError("points must be positive.")
+
+    stop = start + points - 1
+    with scope.locked():
+        clear_status(scope)
+        status = scope.query(":TRIGger:STATus?").strip().upper()
+        if status != "STOP":
+            if not stop_before_capture:
+                raise RigolDhoError(
+                    "Memory waveform capture requires STOP state. "
+                    "Pass stop_before_capture=True to explicitly stop acquisition first."
+                )
+            scope.write(":STOP\n")
+            time.sleep(0.2)
+
+        for command in [
+            f":WAVeform:SOURce CHANnel{channel}",
+            ":WAVeform:MODE RAW",
+            ":WAVeform:FORMat BYTE",
+            f":WAVeform:STARt {start}",
+            f":WAVeform:STOP {stop}",
+        ]:
+            scope.write(command + "\n")
+
+        preamble = scope.query(":WAVeform:PREamble?")
+        scope.write(":WAVeform:DATA?\n")
+        payload = scope.read_binary_block()
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors after memory capture: "
+                + "; ".join(errors)
+            )
+
+    return _waveform_from_byte_payload(scope, channel, preamble, payload)
+
+
+def _waveform_from_byte_payload(
+    scope: BaseTransport,
+    channel: int,
+    preamble: str,
+    payload: bytes,
+) -> Waveform:
+    parts = preamble.split(",")
+    fmt = int(parts[0])
+    returned_points = int(parts[2])
+    x_increment = float(parts[4])
+    y_increment = float(parts[7])
+    y_origin = float(parts[8])
+    y_reference = float(parts[9])
+
+    if fmt != 0:
+        raise RigolDhoError(f"Expected BYTE waveform format, got preamble format {fmt}")
+
     raw = list(payload[:returned_points])
+    if not raw:
+        raise RigolDhoError("Waveform payload did not contain any points.")
     volts = [(value - y_origin - y_reference) * y_increment for value in raw]
     return Waveform(
         resource=getattr(scope, "resource", None) or "",

@@ -104,6 +104,22 @@ The result should include a `status` object with readback channel, timebase,
 trigger, and acquisition fields. Treat these settings as an initial display
 state, not as final measurement settings.
 
+MCP handler stopped memory smoke test:
+
+Only run this after the human operator confirms that stopping acquisition is
+acceptable. RAW memory waveform reads require STOP state on DHO800.
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=10000, captures_dir='captures', capture_name='hardware_smoke_usb_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
+```
+
+Expected memory capture files:
+
+- `captures\hardware_smoke_usb_memory_ch1\metadata.json`
+- `captures\hardware_smoke_usb_memory_ch1\waveform.csv`
+- `captures\hardware_smoke_usb_memory_ch1\preview.png`
+
 Standalone screenshot smoke test:
 
 ```powershell

@@ -30,6 +30,7 @@ Expose tools such as:
 - `scope_configure_trigger`
 - `scope_autoscale`
 - `scope_acquire_screen`
+- `scope_acquire_memory`
 - `scope_save_waveform`
 
 Each tool should return concise JSON plus file paths for large data.

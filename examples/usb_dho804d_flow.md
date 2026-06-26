@@ -98,6 +98,23 @@ captures\example_ch1\preview.png
 captures\example_ch1\screen.png
 ```
 
+## 8. Optional Stopped Memory Capture
+
+Use this only when screen waveform evidence is too coarse and stopping
+acquisition is acceptable.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=10000, captures_dir='captures', capture_name='example_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
+```
+
+Expected files:
+
+```text
+captures\example_memory_ch1\metadata.json
+captures\example_memory_ch1\waveform.csv
+captures\example_memory_ch1\preview.png
+```
+
 ## Safety Boundary
 
 These commands control the oscilloscope. They do not verify probe grounding,

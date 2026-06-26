@@ -16,6 +16,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_trigger,
     identify,
     read_measurements,
+    read_memory_waveform,
     read_screen_waveform,
     read_status,
     setup_basic,
@@ -85,6 +86,48 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(waveform.vpp_v, 0.30000000000000004)
         self.assertIn(":WAVeform:DATA?", transport.commands)
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
+
+    def test_read_memory_waveform_requires_stop_state_by_default(self) -> None:
+        transport = FakeTransport({":TRIGger:STATus?": "RUN"})
+        with self.assertRaisesRegex(Exception, "requires STOP state"):
+            read_memory_waveform(transport, channel=1, points=4)
+        self.assertEqual(transport.commands, ["*CLS", ":TRIGger:STATus?"])
+
+    def test_read_memory_waveform_stops_when_explicitly_allowed(self) -> None:
+        transport = FakeTransport(
+            responses={
+                ":TRIGger:STATus?": "RUN",
+                ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
+                ":SYSTem:ERRor?": '0,"No error"',
+            },
+            binary_payload=bytes([10, 20, 30, 40]),
+        )
+        waveform = read_memory_waveform(
+            transport,
+            channel=1,
+            start=3,
+            points=4,
+            stop_before_capture=True,
+        )
+        self.assertEqual(waveform.raw, [10, 20, 30, 40])
+        self.assertEqual(waveform.time_span_s, 0.000003)
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":TRIGger:STATus?",
+                ":STOP",
+                ":WAVeform:SOURce CHANnel1",
+                ":WAVeform:MODE RAW",
+                ":WAVeform:FORMat BYTE",
+                ":WAVeform:STARt 3",
+                ":WAVeform:STOP 6",
+                ":WAVeform:PREamble?",
+                ":WAVeform:DATA?",
+                "<BINARY_BLOCK>",
+                ":SYSTem:ERRor?",
+            ],
+        )
 
     def test_configure_channel_writes_commands_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})

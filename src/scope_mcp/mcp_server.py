@@ -279,6 +279,40 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_acquire_memory(
+        channel: int = 1,
+        start: int = 1,
+        points: int = 10_000,
+        max_points: int = 100_000,
+        stop_before_capture: bool = False,
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 15000,
+    ) -> dict:
+        """Acquire a bounded RAW memory waveform and save capture evidence files."""
+
+        return tool_handlers.scope_acquire_memory(
+            channel=channel,
+            start=start,
+            points=points,
+            max_points=max_points,
+            stop_before_capture=stop_before_capture,
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_screenshot(
         captures_dir: str = "captures",
         capture_name: str | None = None,

@@ -30,6 +30,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_measure`
   - `scope_autoscale`
   - `scope_acquire_screen`
+  - `scope_acquire_memory`
   - `scope_screenshot`
 - Task 1 connection targeting local implementation:
   - USB resource parsing for vendor ID, product ID, serial, interface, and RIGOL DHO candidate flag.
@@ -79,6 +80,14 @@ This file records the current state of the `scope-mcp` implementation so future 
     `:SYSTem:AUToscale` only enables/disables the AUTO feature.
   - Documents that autoscale is only an initial display state, not final
     measurement settings.
+- `scope_acquire_memory` local implementation:
+  - Reads bounded DHO800 RAW stopped memory using `:WAVeform:MODE RAW`.
+  - Defaults to `points=10000`, `max_points=100000`, and hard-caps
+    `max_points` at 1000000 for the MVP.
+  - Refuses non-STOP state by default. The caller must pass
+    `stop_before_capture=True` to explicitly send `:STOP` first.
+  - Writes `metadata.json`, `waveform.csv`, and `preview.png`; the tool
+    response returns only summary metadata and file paths.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -142,8 +151,9 @@ Current local status:
 - Final USB/VISA MVP smoke test: complete on DHO804D serial `DHO8N282100201`; see `docs/release_dry_run_20260626.md`.
 - `scope_measure` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
+- `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` commit pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed in the current task commit.
 
 Current hardware validation queue:
 

@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fakes import FakeTransport
 from scope_mcp.tool_handlers import (
     parse_idn,
+    scope_acquire_memory,
     scope_acquire_screen,
     scope_autoscale,
     scope_configure_acquisition,
@@ -294,6 +295,53 @@ class ToolHandlerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scope_acquire_screen(
                 points=100_001,
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
+    def test_scope_acquire_memory_writes_capture_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            responses = make_responses() | {
+                ":TRIGger:STATus?": "STOP",
+                ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
+            }
+            transport = FakeTransport(
+                responses,
+                binary_payload=bytes([10, 20, 30, 40]),
+            )
+            result = scope_acquire_memory(
+                channel=1,
+                start=5,
+                points=4,
+                captures_dir=tmpdir,
+                capture_name="memory_capture",
+                serial="SN123",
+                transport_factory=lambda target: transport,
+            )
+            self.assertEqual(result["capture_mode"], "memory_raw")
+            self.assertEqual(result["start"], 5)
+            self.assertEqual(result["stop"], 8)
+            self.assertEqual(result["points"], 4)
+            self.assertNotIn("raw", result)
+            self.assertNotIn("volts", result)
+            self.assertIn(":WAVeform:MODE RAW", transport.commands)
+            self.assertNotIn(":STOP", transport.commands)
+
+            metadata_path = Path(result["files"]["metadata"])
+            csv_path = Path(result["files"]["waveform_csv"])
+            preview_path = Path(result["files"]["preview_image"])
+            self.assertTrue(metadata_path.exists())
+            self.assertTrue(csv_path.exists())
+            self.assertTrue(preview_path.exists())
+
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["instrument"]["serial"], "SN123")
+            self.assertEqual(metadata["waveform"]["points"], 4)
+
+    def test_scope_acquire_memory_rejects_large_requests(self) -> None:
+        with self.assertRaisesRegex(ValueError, "above max_points"):
+            scope_acquire_memory(
+                points=100_001,
+                max_points=100_000,
                 transport_factory=lambda target: FakeTransport(make_responses()),
             )
 

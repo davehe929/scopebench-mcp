@@ -31,10 +31,12 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
+- `scope_acquire_memory`: acquire bounded RAW stopped-memory waveform evidence and save files without returning raw arrays.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
 
-Memory waveform capture may be planned, but do not call it unless the MCP
-server actually exposes it.
+For memory waveform capture, use small point counts first. The tool requires
+STOP state unless `stop_before_capture=True` is explicitly passed, because that
+changes the oscilloscope acquisition state.
 
 ## Target Selection
 
@@ -74,7 +76,8 @@ block reads pass on real hardware.
 7. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
 8. Use `scope_screenshot` when the user only needs to inspect the current screen.
 9. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-10. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+10. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+11. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -106,6 +109,11 @@ failed instrument measurement into a confident claim.
 Use small point counts first, such as `1000` or `2000`, unless the user asks for
 more detail. Large or deep-memory captures should be intentional and saved to
 files with summary statistics only.
+
+Use `scope_acquire_memory` when screen waveform data is too coarse and the
+oscilloscope can be stopped. Start with bounded captures such as 10000 points.
+If the instrument is not already stopped, ask or confirm before using
+`stop_before_capture=True`.
 
 Prefer capture reports with both `preview_image` and `screen_image` when
 available. The real scope screenshot is best for UI context; the local preview

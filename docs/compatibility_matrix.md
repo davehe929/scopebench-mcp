@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, autoscale, instrument-side measurements, screen waveform capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
@@ -297,5 +297,54 @@ trigger_level: 1.488351E-1
 time_scale: 2.000000E-4
 channel_scale: 5.000000E-02
 channel_offset: -1.488351E-01
+```
+
+### 2026-06-26 - DHO804D USB/VISA MCP Stopped Memory Smoke Test
+
+Validated the current `scope_acquire_memory` MCP handler path over USB/VISA
+with serial targeting after explicit human confirmation that stopping
+acquisition was acceptable:
+
+```text
+scope_acquire_memory(
+  channel=1,
+  points=10000,
+  stop_before_capture=True,
+  serial="DHO8N282100201",
+)
+```
+
+Observed identity:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+```
+
+Observed capture behavior:
+
+- The tool explicitly stopped acquisition, then used DHO800 RAW waveform mode.
+- The capture returned 10000 points from CH1.
+- `:SYSTem:ERRor?` returned `0,"No error"` after the memory smoke test.
+- The instrument responded to `*IDN?` after the memory smoke test.
+- The generated capture files remained under ignored `captures/` output.
+
+Observed files:
+
+```text
+captures\hardware_smoke_usb_memory_ch1\metadata.json
+captures\hardware_smoke_usb_memory_ch1\waveform.csv
+captures\hardware_smoke_usb_memory_ch1\preview.png
+```
+
+Observed waveform summary:
+
+```text
+points: 10000
+x_increment_s: 4e-07
+time_span_s: 0.0039996
+min_v: about -0.0034134
+max_v: about 0.2986725
+vpp_v: about 0.3020859
+mean_v: about 0.1473717
 ```
 

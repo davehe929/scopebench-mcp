@@ -17,6 +17,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_trigger,
     identify,
     read_measurements,
+    read_memory_waveform,
     read_screen_waveform,
     read_status,
 )
@@ -494,6 +495,85 @@ def scope_acquire_screen(
     if screenshot_error:
         result["screenshot_error"] = screenshot_error
     return result
+
+
+def scope_acquire_memory(
+    *,
+    channel: int = 1,
+    start: int = 1,
+    points: int = 10_000,
+    max_points: int = 100_000,
+    stop_before_capture: bool = False,
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 15000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    if points <= 0:
+        raise ValueError("points must be positive.")
+    if start <= 0:
+        raise ValueError("start must be positive.")
+    if max_points <= 0:
+        raise ValueError("max_points must be positive.")
+    if max_points > 1_000_000:
+        raise ValueError("max_points is capped at 1000000 in the MVP.")
+    if points > max_points:
+        raise ValueError(
+            f"memory acquisition requested {points} points, above max_points={max_points}."
+        )
+
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        idn_raw = identify(scope)
+        instrument = parse_idn(idn_raw)
+        _validate_serial(serial, instrument)
+        waveform = read_memory_waveform(
+            scope,
+            channel=channel,
+            start=start,
+            points=points,
+            stop_before_capture=stop_before_capture,
+        )
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+
+    report = write_capture_report(
+        Path(captures_dir),
+        waveform,
+        capture_name=capture_name,
+        instrument=instrument,
+        status=status,
+    )
+    return {
+        "transport": transport,
+        "resource": resolved_resource,
+        "instrument": instrument,
+        "channel": channel,
+        "capture_mode": "memory_raw",
+        "start": start,
+        "stop": start + report.points - 1,
+        "requested_points": points,
+        "points": report.points,
+        "time_span_s": report.time_span_s,
+        "x_increment_s": report.x_increment_s,
+        "summary": report.summary,
+        "status": status,
+        "files": asdict(report.files),
+        "note": "Memory capture reads RAW stopped memory and writes waveform data to files; it does not return sample arrays in the tool response.",
+    }
 
 
 def scope_screenshot(

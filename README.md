@@ -128,6 +128,7 @@ The initial MCP tools are:
 - `scope_measure`
 - `scope_autoscale`
 - `scope_acquire_screen`
+- `scope_acquire_memory`
 - `scope_screenshot`
 
 For USB/VISA targets, `scope_list` returns parsed resource metadata when
@@ -150,6 +151,7 @@ Typical workflow:
 8. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
 9. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
 10. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+11. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 A normal screen waveform report contains:
@@ -160,6 +162,11 @@ A normal screen waveform report contains:
 - `screen.png` when direct oscilloscope screenshot capture succeeds
 
 `scope_screenshot` is screen-only and does not write waveform CSV data.
+
+`scope_acquire_memory` reads RAW stopped memory, writes the same capture report
+files, and returns only summary metadata and paths. It defaults to a 100k point
+limit and refuses larger captures unless the caller explicitly raises
+`max_points`, with a hard MVP cap of 1M points.
 
 ### LAN Status
 
@@ -189,7 +196,7 @@ The first public version should make these operations easy for an AI agent:
 - Read concise instrument-side measurements such as frequency, Vpp, mean, RMS, and duty cycle.
 - Run autoscale as an explicitly confirmed starting point, then read back the resulting settings.
 - Acquire a small screen waveform and return summary statistics plus saved data, local preview, and real screen image files when supported.
-- Optionally acquire stopped memory waveform in chunks.
+- Optionally acquire bounded stopped memory waveform evidence without returning raw arrays in chat/tool output.
 - Return all results as structured JSON suitable for an AI agent.
 
 ## Non-Goals For v0

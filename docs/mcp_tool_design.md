@@ -116,9 +116,27 @@ Transport implementations must read exactly the advertised IEEE 488.2 binary blo
 
 ### `scope_acquire_memory`
 
-Read stopped memory waveform in chunks. This should save to file and return summary only. Do not emit millions of samples in the tool response.
+Read bounded stopped memory waveform data. This saves to file and returns
+summary only. Do not emit large sample arrays in the tool response.
 
-Before acquisition, check trigger/acquisition state. If the instrument is running or waiting for trigger, stop acquisition first or return a clear error. Memory waveform reads should be chunked and should report progress when the MCP client supports it.
+Current MVP inputs:
+
+- channel
+- start: 1-based waveform start point, default 1
+- points: requested point count, default 10000
+- max_points: caller-visible soft cap, default 100000, hard capped at 1000000
+- stop_before_capture: default false. If false, the tool fails unless the
+  instrument is already in STOP state. If true, it explicitly sends `:STOP`
+  before RAW memory capture.
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+For DHO800, memory capture uses `:WAVeform:MODE RAW`, `:WAVeform:FORMat BYTE`,
+`:WAVeform:STARt`, `:WAVeform:STOP`, `:WAVeform:PREamble?`, and
+`:WAVeform:DATA?`. The DHO800 programming guide requires RAW memory reads to
+be performed while the oscilloscope is stopped.
+
+Future versions may add chunk progress reporting and larger multi-chunk memory
+captures once timeout and UX behavior are validated.
 
 ### `scope_screenshot`
 
