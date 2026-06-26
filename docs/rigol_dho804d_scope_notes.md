@@ -55,52 +55,46 @@ Status: OK
 
 ## 3. 项目内脚本
 
-通用脚本：
+兼容命令行入口：
 
 ```text
-tools/scope/rigol_dho804d.py
+src/scope_mcp/drivers/rigol_dho804d_visa.py
 ```
 
 它直接调用 Windows `visa64.dll`，不依赖 `pyvisa`。
 
-在当前仓库中可用以下 Python 运行：
+在当前仓库中可以直接运行：
 
 ```powershell
-& 'C:\Users\30473\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' tools\scope\rigol_dho804d.py idn
-```
-
-如果系统 Python 可用，也可以直接：
-
-```powershell
-python tools\scope\rigol_dho804d.py idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
 ```
 
 常用动作：
 
 ```powershell
 # 列出 VISA 仪器资源
-python tools\scope\rigol_dho804d.py list
+python src\scope_mcp\drivers\rigol_dho804d_visa.py list
 
 # 读取设备身份
-python tools\scope\rigol_dho804d.py idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
 
 # 读取常用状态
-python tools\scope\rigol_dho804d.py status --channel 1
+python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
 
 # 应用一个适合 1 kHz / 0.2 V 级别 CH1 信号的基础观测配置
-python tools\scope\rigol_dho804d.py setup-basic --channel 1
+python src\scope_mcp\drivers\rigol_dho804d_visa.py setup-basic --channel 1
 
 # 读取当前屏幕波形并打印摘要
-python tools\scope\rigol_dho804d.py read-screen --channel 1 --points 1000
+python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
 
 # 读取当前屏幕波形并保存 CSV
-python tools\scope\rigol_dho804d.py read-screen --channel 1 --points 1000 --csv debugData\scope_ch1.csv
+python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\scope_ch1.csv
 ```
 
 如果自动发现失败，可手动指定资源：
 
 ```powershell
-python tools\scope\rigol_dho804d.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR idn
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR idn
 ```
 
 ## 4. 读取策略

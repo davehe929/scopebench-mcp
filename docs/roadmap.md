@@ -66,6 +66,10 @@ After DHO800 works reliably:
 
 ## Next Five-Task Execution Plan
 
+Status: completed on the verified DHO804D. USB/VISA and LAN TCP SCPI hardware
+smoke tests passed, including configuration, measurements, acquisition control,
+screenshots, screen waveform capture, and bounded stopped-memory capture.
+
 Each task should follow the same working loop:
 
 ```text
@@ -187,5 +191,32 @@ Hardware validation:
 
 - One final USB/VISA smoke test on DHO804D.
 - LAN smoke test if LAN has been validated in Task 4.
+
+## Next Milestones
+
+### USB And LAN MVP Checkpoint
+
+- Refresh release documentation and compatibility claims.
+- Run the complete no-hardware test suite and package/import checks.
+- Repeat the public-tree hygiene dry run.
+- Create a local USB+LAN MVP tag after the checkpoint commit.
+
+### LAN WebControl Exploration
+
+Treat the oscilloscope-provided WebControl front panel as a complementary LAN
+interface, not as a replacement for SCPI:
+
+- Keep SCPI as the preferred structured control and measurement path.
+- Probe WebControl availability and capabilities without changing scope state.
+- Add read-only remote-panel capture before input automation.
+- Prefer browser automation over depending directly on undocumented WebSocket
+  messages.
+- Require before/after visual evidence and SCPI readback where practical for
+  automated input.
+- Keep raw coordinate input explicitly gated because it is model-, firmware-,
+  and layout-dependent.
+
+This work uses the instrument's existing remote front panel; it does not add a
+new GUI application to `scope-mcp`.
 
 

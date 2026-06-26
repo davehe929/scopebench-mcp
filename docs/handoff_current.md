@@ -10,7 +10,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 ## Implemented
 
 - Windows USB/VISA transport through `visa64.dll`.
-- Raw TCP SCPI transport skeleton with manual host/port.
+- Verified raw TCP SCPI transport with manual host/port.
 - Transport-independent RIGOL DHO driver helpers.
 - Compatibility wrapper at `src/scope_mcp/drivers/rigol_dho804d_visa.py`.
 - Capture reports with:
@@ -174,7 +174,9 @@ Current code fixes the host-side issue by reading exactly the advertised IEEE 48
 
 ## Next Work
 
-Resume from the "Next Five-Task Execution Plan" in `docs/roadmap.md`.
+The original five-task execution plan and the follow-on measurement, autoscale,
+memory-capture, acquisition-control, and LAN-parity work are complete on the
+verified DHO804D.
 
 Current local status:
 
@@ -190,15 +192,15 @@ Current local status:
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` commit pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`.
 
-Current hardware validation queue:
+Current checkpoint work:
 
 ```text
-Task 1/5 - Connection Targeting And Discovery
-Task 2/5 - Configuration Tools
-Task 3/5 - Screenshot And Capture Tool Polishing
-Task 4/5 - LAN TCP SCPI Validation
+refresh release documentation
+run no-hardware tests and package/import checks
+repeat public-tree hygiene checks
+commit and create the local USB+LAN MVP tag
 ```
 
 Working loop for each task:
@@ -207,31 +209,9 @@ Working loop for each task:
 design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
 ```
 
-Task 1/5 should make connection selection safer before adding more tool actions:
-
-- Add explicit serial filtering for USB targets where practical.
-- Make `scope_list` return richer USB resource information when available.
-- Avoid silently selecting the wrong instrument in multi-scope setups.
-- Keep the existing compatibility wrapper behavior intact.
-
-Task 1/5 test expectations:
-
-- Fake VISA/resource-list tests for multiple resources.
-- Handler tests for resource and serial targeting behavior.
-- `py_compile` and `unittest`.
-
-Task 1/5 hardware validation:
-
-- USB/VISA `scope_list`.
-- `scope_identify` with default resource.
-- `scope_identify` with explicit resource and/or serial.
-- Confirm `*IDN?` returns the expected DHO804D serial.
-
-After Task 1/5, continue with:
-
-1. Configuration tools.
-2. Screenshot and capture tool polishing.
-3. LAN TCP SCPI validation.
-4. Skill, examples, and release preparation.
+After the USB+LAN checkpoint, the proposed next milestone is an optional LAN
+WebControl path for remote front-panel viewing and carefully gated browser input.
+SCPI remains the preferred machine-control interface. Start with read-only
+capability probing and remote-panel capture before automating clicks or gestures.
 
 Before public release, ensure vendor manuals, generated captures, private planning, and commercial notes remain outside the public repository.

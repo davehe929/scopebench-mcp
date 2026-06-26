@@ -96,13 +96,22 @@ This preserves a clean public history while still allowing community contributio
 
 ## Version Plan
 
-Possible early release milestones:
+The local USB/VISA checkpoint is tagged `usb-mvp-20260626`. Since then, the
+same DHO804D has also passed LAN TCP SCPI parity validation, direct screenshot,
+configuration, measurement, acquisition-control, autoscale, and bounded memory
+capture smoke tests.
 
-- `v0.1.0`: DHO804D USB/VISA, compatibility CLI, MCP identify/status/acquire-screen, capture report files
-- `v0.2.0`: verified LAN TCP SCPI support
-- `v0.3.0`: direct oscilloscope screenshot support if verified
-- `v0.4.0`: configure channel/timebase/trigger/acquisition tools and measurements
-- `v1.0.0`: stable documented release with tested compatibility matrix
+The first curated public release can therefore include the current verified
+USB+LAN feature set instead of publishing the older capability slices as
+separate releases:
+
+- `v0.1.0`: verified DHO804D USB/VISA and LAN TCP SCPI MVP, MCP tools,
+  screenshots, capture reports, measurements, configuration, acquisition
+  control, and bounded stopped-memory capture.
+- `v0.2.0`: optional LAN WebControl support if its browser-control path proves
+  stable enough for a public compatibility claim.
+- `v1.0.0`: stable documented release with a broader tested compatibility
+  matrix.
 
 Do not tag a release as supporting hardware or transports that have not been tested.
 

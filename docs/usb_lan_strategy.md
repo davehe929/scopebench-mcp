@@ -69,7 +69,7 @@ Short-term decision:
 - Use Python's standard `socket` library.
 - Send SCPI commands terminated with `\n`.
 - Make the port configurable.
-- Use `5555` as the initial default only until DHO800 raw-socket behavior is verified against the programming guide and real hardware.
+- Use port `5555` by default for the verified DHO804D path while keeping the port configurable for other models and firmware.
 - Close raw TCP client sockets with a best-effort shutdown before close.
 - Keep no-hardware tests covering repeated short open/query/close cycles. If real hardware refuses rapid reconnects, document the observed cooldown or single-client behavior and add retry/backoff at the handler layer rather than assuming client-side `SO_REUSEADDR` is sufficient.
 
@@ -98,4 +98,12 @@ Manual LAN setup is enough for v0:
   "port": 5555
 }
 ```
+
+Verified DHO804D behavior:
+
+- Static LAN configuration can be applied over USB/VISA with `:LAN:APPLy`.
+- Raw TCP SCPI responds on port `5555`; port `5025` refused connections on the
+  tested firmware.
+- The same MCP configuration, measurement, control, screenshot, screen capture,
+  and bounded memory-capture tools passed over USB/VISA and LAN.
 

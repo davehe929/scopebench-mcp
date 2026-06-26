@@ -36,6 +36,9 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `release_dry_run_20260626.md`
   Local pre-release dry-run record for the USB/VISA MVP checkpoint.
 
+- `release_dry_run_20260627.md`
+  Local pre-release dry-run record for the verified USB+LAN MVP checkpoint.
+
 ## Examples
 
 - `../examples/mcp_client_config.json`
