@@ -3,7 +3,7 @@
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
 | RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
-| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
+| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Port `5025` refused connections on the tested unit. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -213,7 +213,78 @@ Observed behavior on the isolated subnet:
 
 Current conclusion:
 
-The DHO804D LAN settings UI and USB SCPI LAN status can report `CONNECTED`, but direct PC-to-scope Ethernet did not produce a reliable L2/L3 path during this test. Do not mark LAN TCP SCPI as supported until the physical network path is proven with ARP/MAC visibility and then the correct LAN control protocol, raw socket setting, or VISA/LXI setup path is identified. Prefer a small switch/router or Wi-Fi client bridge for the next LAN smoke test instead of direct Ethernet.
+This test did not prove LAN support. The later 2026-06-27 test below showed
+that the missing step was applying the LAN configuration through SCPI with
+`:LAN:APPLy`, then validating the path with source-bound probes.
+
+### 2026-06-27 - DHO804D LAN TCP SCPI Smoke Test
+
+Validated direct PC-to-scope Ethernet after USB-assisted LAN configuration.
+
+Setup:
+
+```text
+Scope USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+Scope LAN IP: 192.168.42.3
+PC Ethernet IP: 192.168.42.2/24
+Scope gateway: 192.168.42.2
+Scope MAC: 00:19:af:9e:be:98
+Raw SCPI port: 5555
+```
+
+USB/VISA LAN configuration sequence:
+
+```text
+:LAN:DHCP OFF
+:LAN:AUToip OFF
+:LAN:MANual ON
+:LAN:IPADdress 192.168.42.3
+:LAN:SMASk 255.255.255.0
+:LAN:GATeway 192.168.42.2
+:LAN:DNS 0.0.0.0
+:LAN:APPLy
+```
+
+Observed USB/VISA readback after apply:
+
+```text
+:LAN:STATus? => CONNECTED
+:LAN:IPADdress? => 192.168.42.3
+:LAN:SMASk? => 255.255.255.0
+:LAN:GATeway? => 192.168.42.2
+:SYSTem:ERRor? => 0,"No error"
+```
+
+Network and protocol validation:
+
+- Windows Ethernet link was up at 100 Mbps.
+- PC Ethernet address `192.168.42.2` was `Preferred`.
+- Source-bound ping from `192.168.42.2` to `192.168.42.3` returned 2/2 replies with about 1 ms latency.
+- Source-bound TCP probes connected to ports `80`, `8080`, `111`, and `5555`.
+- Port `5025` refused connections.
+- Raw TCP SCPI on `192.168.42.3:5555` returned:
+
+```text
+*IDN? => RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+:SYSTem:ERRor? => 0,"No error"
+```
+
+MCP handler LAN smoke tests passed:
+
+```text
+scope_configure_lan_static(ip_address="192.168.42.3", subnet_mask="255.255.255.0", gateway="192.168.42.2", dns="0.0.0.0", confirm_network_change=True, serial="DHO8N282100201")
+scope_identify(transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")
+scope_status(transport="lan", host="192.168.42.3", port=5555, channel=1, serial="DHO8N282100201")
+```
+
+Important notes:
+
+- Unbound `Test-NetConnection` results can be false positives when the host has
+  an active tunnel adapter. Treat source-bound ping/TCP probes or ARP/MAC
+  evidence as authoritative.
+- Do not assume front-panel IP display alone means the LAN service has applied
+  the address. For DHO804D bring-up, use USB/VISA to write the static LAN
+  settings, send `:LAN:APPLy`, read back `:LAN:*?` fields, then test LAN.
 
 ### 2026-06-26 - DHO804D USB/VISA MCP Measurement Smoke Test
 

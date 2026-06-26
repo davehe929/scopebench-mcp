@@ -146,14 +146,31 @@ Expected screenshot files:
 
 LAN behavior and the default raw-socket port must be verified against the DHO800 programming guide and real hardware.
 
-Current MVP assumption:
+Verified DHO804D static direct-Ethernet target:
 
 ```json
 {
   "transport": "lan",
-  "host": "192.168.1.80",
+  "host": "192.168.42.3",
   "port": 5555
 }
+```
+
+Recommended DHO804D bring-up uses USB/VISA first, because the LAN path may not
+be reachable until static settings are applied:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_configure_lan_static; print(scope_configure_lan_static(ip_address='192.168.42.3', subnet_mask='255.255.255.0', gateway='192.168.42.2', dns='0.0.0.0', confirm_network_change=True, serial='DHO8N282100201'))"
+```
+
+Expected readback highlights:
+
+```text
+lan_status.status: CONNECTED
+lan_status.ip_address: 192.168.42.3
+lan_status.subnet_mask: 255.255.255.0
+lan_status.gateway: 192.168.42.2
 ```
 
 Before claiming LAN support for a model, verify at least:
@@ -173,8 +190,11 @@ Example handler probes after the scope LAN host and port are confirmed:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(transport='lan', host='192.168.1.80', port=5555))"
-python -c "from scope_mcp.tool_handlers import scope_status; print(scope_status(transport='lan', host='192.168.1.80', port=5555, channel=1))"
-python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(transport='lan', host='192.168.1.80', port=5555, channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_lan_ch1'))"
-python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(transport='lan', host='192.168.1.80', port=5555, capture_name='hardware_smoke_lan_screen_only'))"
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_status; print(scope_status(transport='lan', host='192.168.42.3', port=5555, channel=1, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(transport='lan', host='192.168.42.3', port=5555, channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_lan_ch1', serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(transport='lan', host='192.168.42.3', port=5555, capture_name='hardware_smoke_lan_screen_only', serial='DHO8N282100201'))"
 ```
+
+On the verified DHO804D, raw TCP SCPI answered on port `5555`; port `5025`
+refused connections.

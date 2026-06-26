@@ -14,11 +14,13 @@ from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
     configure_acquisition,
     configure_channel,
+    configure_lan_static,
     configure_timebase,
     configure_trigger,
     control_acquisition,
     identify,
     read_measurements,
+    read_lan_status,
     read_memory_waveform,
     read_screen_waveform,
     read_status,
@@ -374,6 +376,58 @@ def scope_measure(
     if instrument is not None:
         result["instrument"] = instrument
     return result
+
+
+def scope_configure_lan_static(
+    *,
+    ip_address: str,
+    subnet_mask: str = "255.255.255.0",
+    gateway: str | None = None,
+    dns: str | None = None,
+    confirm_network_change: bool = False,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    if not confirm_network_change:
+        raise ValueError(
+            "scope_configure_lan_static changes oscilloscope network settings. "
+            "Pass confirm_network_change=True only after the human operator "
+            "confirms the target IP/subnet/gateway values."
+        )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = parse_idn(identify(scope))
+        _validate_serial(serial, instrument)
+        configure_lan_static(
+            scope,
+            ip_address=ip_address,
+            subnet_mask=subnet_mask,
+            gateway=gateway,
+            dns=dns,
+            apply=True,
+        )
+        lan_status = read_lan_status(scope)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    return {
+        "transport": transport,
+        "resource": resolved_resource,
+        "instrument": instrument,
+        "lan_status": lan_status,
+        "note": "Static LAN settings were written and :LAN:APPLy was sent. Verify reachability from the host with ARP/ping and the expected SCPI port.",
+    }
 
 
 def scope_autoscale(

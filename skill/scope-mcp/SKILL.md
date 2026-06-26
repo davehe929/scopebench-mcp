@@ -29,6 +29,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
+- `scope_configure_lan_static`: configure static LAN settings, send `:LAN:APPLy`, and return LAN readback status.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_control`: run, stop, or single-shot acquisition, then wait briefly and read back status.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
@@ -58,9 +59,21 @@ opened instrument serial does not match.
 If multiple USB scopes are present and no explicit target was provided, ask the
 user to choose a `resource` or `serial` instead of guessing.
 
-For LAN targets, pass `host` and `port` explicitly. LAN support must be treated
-as unverified for a model until `*IDN?`, status, waveform capture, and binary
-block reads pass on real hardware.
+For LAN targets, pass `host` and `port` explicitly. On the verified DHO804D,
+direct static Ethernet uses raw SCPI on port `5555` after LAN settings have
+been applied. Port `5025` refused connections on the tested unit.
+
+For first-time DHO804D LAN bring-up, prefer the known-good USB/VISA path:
+
+1. Use USB/VISA to identify the instrument and confirm the serial.
+2. Call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended IP, subnet mask, gateway, and optional DNS.
+3. Confirm returned `lan_status` fields, including IP, mask, gateway, MAC, and `CONNECTED` status after the link settles.
+4. Confirm host reachability with ARP/MAC evidence or source-bound ping/TCP probes.
+5. Then use `transport="lan"`, `host="<scope_ip>"`, and `port=5555`.
+
+On Windows, unbound socket probes can be false positives when VPN, proxy, or
+tunnel adapters are active. Bind probes to the intended Ethernet source address
+or verify the neighbor table before trusting a LAN result.
 
 ## Default Workflow
 
@@ -147,3 +160,4 @@ When reporting results, include the fields that matter for the user's question:
 - Do not use autoscale as a final answer; if an autoscale tool exists later, treat it as a starting point and read back the resulting settings.
 - Do not read millions of samples directly into the response.
 - Do not mark LAN support as verified from socket-connect results alone; confirm ARP/MAC reachability and real SCPI responses.
+- Do not change oscilloscope LAN settings without explicit human confirmation.

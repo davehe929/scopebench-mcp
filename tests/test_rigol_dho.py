@@ -12,11 +12,13 @@ from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
     configure_acquisition,
     configure_channel,
+    configure_lan_static,
     configure_timebase,
     configure_trigger,
     control_acquisition,
     identify,
     read_measurements,
+    read_lan_status,
     read_memory_waveform,
     read_screen_waveform,
     read_status,
@@ -262,6 +264,58 @@ class RigolDhoDriverTests(unittest.TestCase):
                 channel=1,
                 measurements=["not_a_measurement"],
             )
+
+    def test_configure_lan_static_applies_and_checks_errors(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        configure_lan_static(
+            transport,
+            ip_address="192.168.42.3",
+            subnet_mask="255.255.255.0",
+            gateway="192.168.42.2",
+            dns="0.0.0.0",
+        )
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":LAN:DHCP OFF",
+                ":LAN:AUToip OFF",
+                ":LAN:MANual ON",
+                ":LAN:IPADdress 192.168.42.3",
+                ":LAN:SMASk 255.255.255.0",
+                ":LAN:GATeway 192.168.42.2",
+                ":LAN:DNS 0.0.0.0",
+                ":LAN:APPLy",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_configure_lan_static_rejects_invalid_ip(self) -> None:
+        with self.assertRaisesRegex(ValueError, "ip_address"):
+            configure_lan_static(
+                FakeTransport(),
+                ip_address="192.168.42.999",
+                subnet_mask="255.255.255.0",
+            )
+
+    def test_read_lan_status_queries_expected_fields(self) -> None:
+        transport = FakeTransport(
+            {
+                ":LAN:STATus?": "CONNECTED",
+                ":LAN:DHCP?": "0",
+                ":LAN:AUToip?": "0",
+                ":LAN:MANual?": "1",
+                ":LAN:IPADdress?": "192.168.42.3",
+                ":LAN:SMASk?": "255.255.255.0",
+                ":LAN:GATeway?": "192.168.42.2",
+                ":LAN:DNS?": "0.0.0.0",
+                ":LAN:MAC?": "00:19:af:9e:be:98",
+            }
+        )
+        status = read_lan_status(transport)
+        self.assertEqual(status["status"], "CONNECTED")
+        self.assertEqual(status["ip_address"], "192.168.42.3")
+        self.assertEqual(status["mac"], "00:19:af:9e:be:98")
 
     def test_capture_screen_image_prefers_display_png(self) -> None:
         transport = FakeTransport(binary_payload=b"\x89PNG\r\n\x1a\nfake")

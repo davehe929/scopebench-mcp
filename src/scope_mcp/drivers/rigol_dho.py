@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import statistics
 import time
 
@@ -228,6 +229,18 @@ DEFAULT_MEASUREMENTS = [
     "duty",
 ]
 
+LAN_STATUS_QUERIES = [
+    ("status", ":LAN:STATus?"),
+    ("dhcp", ":LAN:DHCP?"),
+    ("auto_ip", ":LAN:AUToip?"),
+    ("manual", ":LAN:MANual?"),
+    ("ip_address", ":LAN:IPADdress?"),
+    ("subnet_mask", ":LAN:SMASk?"),
+    ("gateway", ":LAN:GATeway?"),
+    ("dns", ":LAN:DNS?"),
+    ("mac", ":LAN:MAC?"),
+]
+
 
 def read_measurements(
     scope: BaseTransport,
@@ -253,6 +266,41 @@ def read_measurements(
     return results
 
 
+def read_lan_status(scope: BaseTransport) -> dict[str, str]:
+    with scope.locked():
+        return {label: scope.query(command) for label, command in LAN_STATUS_QUERIES}
+
+
+def configure_lan_static(
+    scope: BaseTransport,
+    *,
+    ip_address: str,
+    subnet_mask: str,
+    gateway: str | None = None,
+    dns: str | None = None,
+    apply: bool = True,
+) -> None:
+    ip_address = _normalize_ipv4_address(ip_address, "ip_address")
+    subnet_mask = _normalize_ipv4_address(subnet_mask, "subnet_mask")
+    gateway = _normalize_ipv4_address(gateway, "gateway") if gateway is not None else None
+    dns = _normalize_ipv4_address(dns, "dns") if dns is not None else None
+
+    commands = [
+        ":LAN:DHCP OFF",
+        ":LAN:AUToip OFF",
+        ":LAN:MANual ON",
+        f":LAN:IPADdress {ip_address}",
+        f":LAN:SMASk {subnet_mask}",
+    ]
+    if gateway is not None:
+        commands.append(f":LAN:GATeway {gateway}")
+    if dns is not None:
+        commands.append(f":LAN:DNS {dns}")
+    if apply:
+        commands.append(":LAN:APPLy")
+    _write_checked(scope, commands)
+
+
 def _normalize_measurement_name(name: str) -> str:
     key = name.replace("-", "_").strip().lower()
     if key not in MEASUREMENT_ITEMS:
@@ -269,6 +317,16 @@ def _parse_measurement_value(raw: str) -> tuple[float | None, bool]:
     if abs(value) >= 9e37:
         return value, False
     return value, True
+
+
+def _normalize_ipv4_address(value: str, label: str) -> str:
+    try:
+        parsed = ipaddress.ip_address(value.strip())
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a valid IPv4 address.") from exc
+    if parsed.version != 4:
+        raise ValueError(f"{label} must be a valid IPv4 address.")
+    return str(parsed)
 
 
 def _write_checked(scope: BaseTransport, commands: list[str]) -> None:

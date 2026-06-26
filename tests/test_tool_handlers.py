@@ -17,6 +17,7 @@ from scope_mcp.tool_handlers import (
     scope_autoscale,
     scope_configure_acquisition,
     scope_configure_channel,
+    scope_configure_lan_static,
     scope_configure_timebase,
     scope_configure_trigger,
     scope_control,
@@ -46,6 +47,15 @@ def make_responses() -> dict[str, str]:
         ":CHANnel1:COUPling?": "DC",
         ":CHANnel1:PROBe?": "10",
         ":SYSTem:ERRor?": '0,"No error"',
+        ":LAN:STATus?": "CONNECTED",
+        ":LAN:DHCP?": "0",
+        ":LAN:AUToip?": "0",
+        ":LAN:MANual?": "1",
+        ":LAN:IPADdress?": "192.168.42.3",
+        ":LAN:SMASk?": "255.255.255.0",
+        ":LAN:GATeway?": "192.168.42.2",
+        ":LAN:DNS?": "0.0.0.0",
+        ":LAN:MAC?": "00:19:af:9e:be:98",
         ":WAVeform:PREamble?": "0,0,4,0,0.001,0,0,0.1,0,0",
         ":MEASure:ITEM? FREQuency,CHANnel1": "1.000000E+03",
         ":MEASure:ITEM? PERiod,CHANnel1": "1.000000E-03",
@@ -234,6 +244,45 @@ class ToolHandlerTests(unittest.TestCase):
                 "*IDN?",
                 ":MEASure:ITEM? RTIMe,CHANnel1",
                 ":MEASure:ITEM? VPP,CHANnel1",
+            ],
+        )
+
+    def test_scope_configure_lan_static_requires_confirmation(self) -> None:
+        with self.assertRaisesRegex(ValueError, "confirm_network_change"):
+            scope_configure_lan_static(
+                ip_address="192.168.42.3",
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
+    def test_scope_configure_lan_static_applies_and_returns_readback(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_configure_lan_static(
+            ip_address="192.168.42.3",
+            subnet_mask="255.255.255.0",
+            gateway="192.168.42.2",
+            dns="0.0.0.0",
+            confirm_network_change=True,
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["lan_status"]["status"], "CONNECTED")
+        self.assertEqual(result["lan_status"]["ip_address"], "192.168.42.3")
+        self.assertIn("ARP/ping", result["note"])
+        self.assertEqual(
+            transport.commands[:11],
+            [
+                "*IDN?",
+                "*CLS",
+                ":LAN:DHCP OFF",
+                ":LAN:AUToip OFF",
+                ":LAN:MANual ON",
+                ":LAN:IPADdress 192.168.42.3",
+                ":LAN:SMASk 255.255.255.0",
+                ":LAN:GATeway 192.168.42.2",
+                ":LAN:DNS 0.0.0.0",
+                ":LAN:APPLy",
+                ":SYSTem:ERRor?",
             ],
         )
 

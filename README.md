@@ -11,7 +11,7 @@ MCP server + skill for AI-controlled oscilloscopes.
 - Verified device: RIGOL DHO804D
 - First transports:
   - USB VISA / USBTMC
-  - LAN TCP SCPI, planned as a first-class transport
+  - LAN TCP SCPI, verified on DHO804D for direct static Ethernet after USB-assisted LAN apply
 - Agent interface:
   - MCP server for real hardware access
   - Skill instructions for safe and effective AI usage
@@ -126,6 +126,7 @@ The initial MCP tools are:
 - `scope_configure_trigger`
 - `scope_configure_acquisition`
 - `scope_measure`
+- `scope_configure_lan_static`
 - `scope_autoscale`
 - `scope_control`
 - `scope_acquire_screen`
@@ -172,11 +173,22 @@ limit and refuses larger captures unless the caller explicitly raises
 
 ### LAN Status
 
-LAN TCP SCPI is implemented as a manual `host`/`port` transport, but it is not
-yet verified on the DHO804D. Direct PC-to-scope Ethernet testing showed that
-socket-connect results can be misleading when host tunnel routes are active.
-Before claiming LAN support for any setup, confirm ARP/MAC reachability and then
-validate `*IDN?`, status reads, waveform reads, and binary block screenshots.
+LAN TCP SCPI is implemented as a manual `host`/`port` transport. On the
+verified DHO804D, direct static Ethernet works with raw TCP SCPI on port `5555`
+after LAN settings are written and `:LAN:APPLy` is sent. Port `5025` refused
+connections on the tested instrument.
+
+The recommended DHO804D bring-up path is:
+
+1. Use USB/VISA as the known-good control channel.
+2. Call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended static IP, mask, gateway, and optional DNS.
+3. Confirm the returned `lan_status` shows the expected IP settings and, once the link settles, `status: CONNECTED`.
+4. From the PC, validate the intended interface with bound ping or ARP/neighbor checks.
+5. Use `transport="lan", host="<scope_ip>", port=5555` for MCP calls.
+
+On Windows, unbound socket-connect results can be misleading when VPN, proxy,
+or tunnel adapters are active. Bind probes to the Ethernet source address or
+check ARP/MAC reachability before treating a LAN result as real.
 
 ## Existing Assets Imported
 
@@ -216,7 +228,7 @@ The AI can control the oscilloscope and analyze data, but the user remains respo
 
 ## Status
 
-This is an early standalone project seed created from the initial DHO804D validation work. USB/VISA is verified on one DHO804D for identity, status, configuration tools, screen waveform capture, and direct screen image capture. LAN TCP support is implemented locally with fake TCP tests, but DHO804D LAN hardware validation is still blocked on reliable network reachability and protocol confirmation.
+This is an early standalone project seed created from the initial DHO804D validation work. USB/VISA is verified on one DHO804D for identity, status, configuration tools, screen waveform capture, and direct screen image capture. LAN TCP support is verified on that DHO804D for direct static Ethernet with raw SCPI on port `5555` after USB-assisted LAN configuration and `:LAN:APPLy`.
 
 This project is not affiliated with RIGOL. RIGOL is a trademark of its owner.
 

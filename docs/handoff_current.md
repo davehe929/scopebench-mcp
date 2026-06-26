@@ -28,6 +28,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_trigger`
   - `scope_configure_acquisition`
   - `scope_measure`
+  - `scope_configure_lan_static`
   - `scope_autoscale`
   - `scope_control`
   - `scope_acquire_screen`
@@ -44,13 +45,15 @@ This file records the current state of the `scope-mcp` implementation so future 
 - Task 3 screenshot local implementation:
   - Standalone `scope_screenshot` writes `metadata.json` and `screen.png` without waveform CSV.
   - `scope_acquire_screen` still treats screenshot failure as non-fatal for waveform capture.
-- Task 4 LAN/TCP local implementation:
+- Task 4 LAN/TCP implementation:
   - TCP client close performs best-effort shutdown before close.
   - Fake TCP tests cover rapid repeated open/query/close cycles.
-  - DHO804D LAN front-panel/static-IP setup was attempted, but direct
-    PC-to-scope Ethernet did not produce a reliable ARP path in the latest
-    isolated-subnet test. Earlier apparent TCP connects were invalidated by a
-    host tunnel route. See `docs/compatibility_matrix.md`.
+  - `scope_configure_lan_static` configures static LAN settings, sends
+    `:LAN:APPLy`, and returns LAN readback status.
+  - DHO804D direct static Ethernet is verified after USB-assisted LAN apply.
+    Raw TCP SCPI responds on port `5555`; port `5025` refused connections on
+    the tested instrument. Earlier apparent TCP connects were invalidated by a
+    host tunnel route, so source-bound probes are required on Windows.
 - Task 5 release-preparation local implementation:
   - `skill/scope-mcp/SKILL.md` matches the implemented MCP tools.
   - README includes USB/VISA smoke test, MCP client config, common tool flow,
@@ -97,6 +100,22 @@ This file records the current state of the `scope-mcp` implementation so future 
     after `:RUN` can briefly return the previous `STOP` state.
   - USB/VISA hardware smoke test passed for `run` and `stop` on DHO804D serial
     `DHO8N282100201`; `single` is covered by fake/no-hardware tests.
+- `scope_configure_lan_static` local implementation:
+  - Requires explicit `confirm_network_change=True` before changing network
+    settings.
+  - Writes DHCP off, Auto-IP off, manual mode on, static IP, subnet mask,
+    optional gateway/DNS, and `:LAN:APPLy`.
+  - Returns `:LAN:*?` readback fields as structured `lan_status`.
+  - USB-assisted hardware smoke test passed on DHO804D serial
+    `DHO8N282100201` with `192.168.42.3/24`, gateway `192.168.42.2`, and
+    DNS `0.0.0.0`.
+- LAN TCP SCPI hardware validation:
+  - Direct PC-to-scope Ethernet passed after `:LAN:APPLy`.
+  - Source-bound ping from `192.168.42.2` to `192.168.42.3` succeeded.
+  - Raw TCP SCPI on `192.168.42.3:5555` returned the expected `*IDN?`.
+  - MCP handler `scope_identify` and `scope_status` passed with
+    `transport="lan"`, `host="192.168.42.3"`, `port=5555`, and serial
+    `DHO8N282100201`.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -162,7 +181,7 @@ Current local status:
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
-- Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
+- Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`.
 - Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` commit pending.
 
 Current hardware validation queue:

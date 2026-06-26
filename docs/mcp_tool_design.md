@@ -184,6 +184,39 @@ directly and returns raw values, parsed numeric values, units, SCPI item names,
 and a `valid` flag. Sentinel values such as `9.9E37` indicate invalid or
 unavailable measurements and should be returned as `valid: false`, not hidden.
 
+### `scope_configure_lan_static`
+
+Configure static LAN settings on the oscilloscope and explicitly apply them.
+
+Inputs:
+
+- ip_address
+- subnet_mask
+- gateway: optional
+- dns: optional
+- confirm_network_change: required boolean confirmation. The tool should fail
+  unless this is true.
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+For DHO800, static LAN bring-up should send:
+
+```text
+:LAN:DHCP OFF
+:LAN:AUToip OFF
+:LAN:MANual ON
+:LAN:IPADdress <ip_address>
+:LAN:SMASk <subnet_mask>
+:LAN:GATeway <gateway>
+:LAN:DNS <dns>
+:LAN:APPLy
+```
+
+After applying, the tool should query `:LAN:STATus?`, `:LAN:IPADdress?`,
+`:LAN:SMASk?`, `:LAN:GATeway?`, `:LAN:DNS?`, and `:LAN:MAC?` and return those
+fields as readback evidence. This tool changes the instrument's network
+configuration, so callers should normally use the already-working USB/VISA path
+when bringing up LAN for the first time.
+
 ### `scope_autoscale`
 
 Run the oscilloscope autoscale function, wait briefly, check the SCPI error
