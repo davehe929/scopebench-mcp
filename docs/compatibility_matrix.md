@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
@@ -347,4 +347,23 @@ max_v: about 0.2986725
 vpp_v: about 0.3020859
 mean_v: about 0.1473717
 ```
+
+### 2026-06-26 - DHO804D USB/VISA MCP Acquisition Control Smoke Test
+
+Validated the current `scope_control` MCP handler path over USB/VISA with
+serial targeting:
+
+```text
+scope_control(action="run", channel=1, serial="DHO8N282100201")
+scope_control(action="stop", channel=1, serial="DHO8N282100201")
+```
+
+Observed behavior:
+
+- `action="run"` sent `:RUN` and returned readback status with
+  `trigger_status: TD` in the current bench state.
+- `action="stop"` sent `:STOP` and returned readback status with
+  `trigger_status: STOP`.
+- `:SYSTem:ERRor?` returned `0,"No error"` after the smoke test.
+- The instrument responded to `*IDN?` after the smoke test.
 

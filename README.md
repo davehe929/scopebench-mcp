@@ -127,6 +127,7 @@ The initial MCP tools are:
 - `scope_configure_acquisition`
 - `scope_measure`
 - `scope_autoscale`
+- `scope_control`
 - `scope_acquire_screen`
 - `scope_acquire_memory`
 - `scope_screenshot`
@@ -149,9 +150,10 @@ Typical workflow:
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channel=1, measurements=["frequency", "vpp", "rms"], serial="...")` for concise instrument-side values.
 8. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-9. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-10. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-11. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+9. `scope_control(action="run" | "stop" | "single", serial="...")` when acquisition state needs to be explicit.
+10. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+11. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+12. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 A normal screen waveform report contains:
@@ -195,6 +197,7 @@ The first public version should make these operations easy for an AI agent:
 - Configure timebase and trigger.
 - Read concise instrument-side measurements such as frequency, Vpp, mean, RMS, and duty cycle.
 - Run autoscale as an explicitly confirmed starting point, then read back the resulting settings.
+- Explicitly run, stop, or single-shot acquisition and read back status.
 - Acquire a small screen waveform and return summary statistics plus saved data, local preview, and real screen image files when supported.
 - Optionally acquire bounded stopped memory waveform evidence without returning raw arrays in chat/tool output.
 - Return all results as structured JSON suitable for an AI agent.

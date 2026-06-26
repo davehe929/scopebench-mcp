@@ -29,6 +29,7 @@ Expose tools such as:
 - `scope_configure_timebase`
 - `scope_configure_trigger`
 - `scope_autoscale`
+- `scope_control`
 - `scope_acquire_screen`
 - `scope_acquire_memory`
 - `scope_save_waveform`

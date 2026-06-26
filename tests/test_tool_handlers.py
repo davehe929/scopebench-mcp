@@ -19,6 +19,7 @@ from scope_mcp.tool_handlers import (
     scope_configure_channel,
     scope_configure_timebase,
     scope_configure_trigger,
+    scope_control,
     scope_identify,
     scope_list,
     scope_measure,
@@ -256,6 +257,31 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertIn(":AUToset", transport.commands)
         self.assertIn(":SYSTem:ERRor?", transport.commands)
         self.assertIn("starting point", result["note"])
+
+    def test_scope_control_writes_action_and_returns_readback(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_control(
+            action="run",
+            channel=1,
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["action"], "run")
+        self.assertEqual(result["status"]["channel_scale"], "0.05")
+        self.assertIn(":RUN", transport.commands)
+        self.assertIn(":SYSTem:ERRor?", transport.commands)
+        self.assertLess(
+            transport.commands.index(":RUN"),
+            transport.commands.index(":TRIGger:STATus?"),
+        )
+
+    def test_scope_control_rejects_unknown_action(self) -> None:
+        with self.assertRaisesRegex(ValueError, "action"):
+            scope_control(
+                action="pause",
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

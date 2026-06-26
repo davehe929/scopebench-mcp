@@ -30,6 +30,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
+- `scope_control`: run, stop, or single-shot acquisition, then read back status.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_acquire_memory`: acquire bounded RAW stopped-memory waveform evidence and save files without returning raw arrays.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
@@ -74,10 +75,11 @@ block reads pass on real hardware.
 5. Read back status after configuration.
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
 7. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
-8. Use `scope_screenshot` when the user only needs to inspect the current screen.
-9. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-10. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-11. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+8. Use `scope_control` when acquisition state needs to be explicit before another operation.
+9. Use `scope_screenshot` when the user only needs to inspect the current screen.
+10. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+11. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+12. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 

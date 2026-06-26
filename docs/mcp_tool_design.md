@@ -203,6 +203,21 @@ confirmed that the physical probing and signal are safe for autoscale. The
 response must include readback status so the caller can decide whether to keep,
 adjust, or replace the resulting settings.
 
+### `scope_control`
+
+Explicitly control acquisition state and then return readback status.
+
+Inputs:
+
+- action: `run`, `stop`, or `single`
+- channel
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+This tool maps to DHO root commands `:RUN`, `:STOP`, and `:SINGle`. It checks
+the SCPI error queue after the command and reads status back afterward. It is
+useful before memory capture, after a stopped capture, or when the user wants a
+known acquisition state.
+
 ## Response Shape
 
 Prefer structured JSON like:

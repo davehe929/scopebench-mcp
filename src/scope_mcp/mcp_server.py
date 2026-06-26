@@ -247,6 +247,30 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_control(
+        action: str,
+        channel: int = 1,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Run, stop, or single-shot the oscilloscope, then return readback status."""
+
+        return tool_handlers.scope_control(
+            action=action,
+            channel=channel,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_acquire_screen(
         channel: int = 1,
         points: int = 1000,

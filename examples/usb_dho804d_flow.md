@@ -66,7 +66,15 @@ final configuration.
 python -c "from scope_mcp.tool_handlers import scope_autoscale; print(scope_autoscale(channel=1, confirm_physical_setup=True, wait_s=5, serial='DHO8N282100201'))"
 ```
 
-## 6. Capture A Screen Image
+## 6. Control Acquisition State
+
+Use this when you need an explicit RUN or STOP state.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, serial='DHO8N282100201'))"
+```
+
+## 7. Capture A Screen Image
 
 Use this when you only need visual state.
 
@@ -81,7 +89,7 @@ captures\example_screen_only\metadata.json
 captures\example_screen_only\screen.png
 ```
 
-## 7. Capture Screen Waveform Evidence
+## 8. Capture Screen Waveform Evidence
 
 Use this when you need data and summary statistics.
 
@@ -98,7 +106,7 @@ captures\example_ch1\preview.png
 captures\example_ch1\screen.png
 ```
 
-## 8. Optional Stopped Memory Capture
+## 9. Optional Stopped Memory Capture
 
 Use this only when screen waveform evidence is too coarse and stopping
 acquisition is acceptable.

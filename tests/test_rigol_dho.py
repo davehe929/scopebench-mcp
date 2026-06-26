@@ -14,6 +14,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_channel,
     configure_timebase,
     configure_trigger,
+    control_acquisition,
     identify,
     read_measurements,
     read_memory_waveform,
@@ -173,6 +174,27 @@ class RigolDhoDriverTests(unittest.TestCase):
         transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
         with self.assertRaisesRegex(Exception, "SCPI errors"):
             configure_channel(transport, channel=1, scale_v_per_div=0.1)
+
+    def test_control_acquisition_writes_command_and_checks_errors(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        control_acquisition(transport, "single")
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":SINGle",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_control_acquisition_rejects_unknown_action(self) -> None:
+        with self.assertRaisesRegex(ValueError, "action"):
+            control_acquisition(FakeTransport(), "pause")
+
+    def test_control_acquisition_raises_on_error_queue(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
+        with self.assertRaisesRegex(Exception, "SCPI errors"):
+            control_acquisition(transport, "run")
 
     def test_autoscale_writes_command_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})

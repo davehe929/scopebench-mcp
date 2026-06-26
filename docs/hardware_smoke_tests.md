@@ -104,6 +104,16 @@ The result should include a `status` object with readback channel, timebase,
 trigger, and acquisition fields. Treat these settings as an initial display
 state, not as final measurement settings.
 
+MCP handler acquisition-control smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, serial='DHO8N282100201'))"
+```
+
+The `run` result should read back a non-STOP trigger state such as `TD`, `RUN`,
+or `AUTO`; the `stop` result should read back `trigger_status: STOP`.
+
 MCP handler stopped memory smoke test:
 
 Only run this after the human operator confirms that stopping acquisition is

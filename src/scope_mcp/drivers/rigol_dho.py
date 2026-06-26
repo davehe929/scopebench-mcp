@@ -179,6 +179,11 @@ def configure_acquisition(
     _write_checked(scope, commands)
 
 
+def control_acquisition(scope: BaseTransport, action: str) -> None:
+    command = _normalize_control_action(action)
+    _write_checked(scope, [command])
+
+
 def autoscale(scope: BaseTransport, *, wait_s: float = 3.0) -> None:
     if wait_s < 0:
         raise ValueError("wait_s must be non-negative.")
@@ -307,6 +312,13 @@ _ACQ_TYPES = {
     "HRESOLUTION": "HRESolution",
     "HRES": "HRESolution",
 }
+_CONTROL_ACTIONS = {
+    "RUN": ":RUN",
+    "START": ":RUN",
+    "STOP": ":STOP",
+    "SINGLE": ":SINGle",
+    "SING": ":SINGle",
+}
 
 
 def _normalize_choice(value: str, choices: dict[str, str]) -> str:
@@ -314,6 +326,13 @@ def _normalize_choice(value: str, choices: dict[str, str]) -> str:
     if key not in choices:
         raise ValueError(f"Unsupported value {value!r}.")
     return choices[key]
+
+
+def _normalize_control_action(action: str) -> str:
+    key = action.replace("-", "_").strip().upper()
+    if key not in _CONTROL_ACTIONS:
+        raise ValueError("action must be one of: run, stop, single.")
+    return _CONTROL_ACTIONS[key]
 
 
 def _normalize_trigger_source(source: str) -> str:
