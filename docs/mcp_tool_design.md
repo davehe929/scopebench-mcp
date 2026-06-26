@@ -140,6 +140,32 @@ this standalone tool does not read waveform samples or write waveform CSV data.
 
 Use instrument-side measurement when possible, such as frequency, period, Vpp, mean, RMS, duty, rise time, and fall time.
 
+Inputs:
+
+- channel
+- measurements: optional list. Defaults to `frequency`, `period`, `vpp`, `mean`, `rms`, and `duty`.
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+Implemented aliases:
+
+- `frequency` / `freq`
+- `period`
+- `vpp`
+- `vmax` / `max`
+- `vmin` / `min`
+- `mean` / `average`
+- `rms`
+- `duty` / `positive_duty`
+- `negative_duty`
+- `rise_time`
+- `fall_time`
+
+The tool is read-only. It should not configure the scope or add measurements to
+the front-panel measurement table. It queries instrument-side measurement values
+directly and returns raw values, parsed numeric values, units, SCPI item names,
+and a `valid` flag. Sentinel values such as `9.9E37` indicate invalid or
+unavailable measurements and should be returned as `valid: false`, not hidden.
+
 ## Response Shape
 
 Prefer structured JSON like:

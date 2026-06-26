@@ -197,6 +197,30 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_measure(
+        channel: int = 1,
+        measurements: list[str] | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Read instrument-side measurement values without changing settings."""
+
+        return tool_handlers.scope_measure(
+            channel=channel,
+            measurements=measurements,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_acquire_screen(
         channel: int = 1,
         points: int = 1000,

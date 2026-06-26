@@ -14,6 +14,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_timebase,
     configure_trigger,
     identify,
+    read_measurements,
     read_screen_waveform,
     read_status,
     setup_basic,
@@ -128,6 +129,52 @@ class RigolDhoDriverTests(unittest.TestCase):
         transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
         with self.assertRaisesRegex(Exception, "SCPI errors"):
             configure_channel(transport, channel=1, scale_v_per_div=0.1)
+
+    def test_read_measurements_queries_expected_items(self) -> None:
+        transport = FakeTransport(
+            {
+                ":MEASure:ITEM? FREQuency,CHANnel1": "1.000000E+03",
+                ":MEASure:ITEM? VPP,CHANnel1": "2.500000E+00",
+                ":MEASure:ITEM? VRMS,CHANnel1": "7.070000E-01",
+            }
+        )
+        result = read_measurements(
+            transport,
+            channel=1,
+            measurements=["frequency", "vpp", "rms"],
+        )
+        self.assertEqual(result["frequency"]["value"], 1000.0)
+        self.assertEqual(result["frequency"]["unit"], "Hz")
+        self.assertEqual(result["vpp"]["value"], 2.5)
+        self.assertEqual(result["rms"]["unit"], "V")
+        self.assertEqual(
+            transport.commands,
+            [
+                ":MEASure:ITEM? FREQuency,CHANnel1",
+                ":MEASure:ITEM? VPP,CHANnel1",
+                ":MEASure:ITEM? VRMS,CHANnel1",
+            ],
+        )
+
+    def test_read_measurements_marks_invalid_sentinel(self) -> None:
+        transport = FakeTransport(
+            {":MEASure:ITEM? FREQuency,CHANnel1": "9.900000E+37"}
+        )
+        result = read_measurements(
+            transport,
+            channel=1,
+            measurements=["frequency"],
+        )
+        self.assertFalse(result["frequency"]["valid"])
+        self.assertEqual(result["frequency"]["value"], 9.9e37)
+
+    def test_read_measurements_rejects_unknown_item(self) -> None:
+        with self.assertRaisesRegex(ValueError, "Unsupported measurement"):
+            read_measurements(
+                FakeTransport(),
+                channel=1,
+                measurements=["not_a_measurement"],
+            )
 
     def test_capture_screen_image_prefers_display_png(self) -> None:
         transport = FakeTransport(binary_payload=b"\x89PNG\r\n\x1a\nfake")

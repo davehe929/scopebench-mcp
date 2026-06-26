@@ -22,6 +22,22 @@ This example follows the current `scope_acquire_screen` response shape. The exac
     "vpp_v": 0.2202,
     "mean_v": 0.1087
   },
+  "measurements": {
+    "frequency": {
+      "value": 1000.0,
+      "unit": "Hz",
+      "raw": "1.000000E+03",
+      "valid": true,
+      "scpi_item": "FREQuency"
+    },
+    "vpp": {
+      "value": 0.2202,
+      "unit": "V",
+      "raw": "2.202000E-01",
+      "valid": true,
+      "scpi_item": "VPP"
+    }
+  },
   "status": {
     "trigger_status": "RUN",
     "trigger_mode": "EDGE",

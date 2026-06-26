@@ -178,6 +178,77 @@ def configure_acquisition(
     _write_checked(scope, commands)
 
 
+MEASUREMENT_ITEMS = {
+    "frequency": ("FREQuency", "Hz"),
+    "freq": ("FREQuency", "Hz"),
+    "period": ("PERiod", "s"),
+    "vpp": ("VPP", "V"),
+    "vmax": ("VMAX", "V"),
+    "max": ("VMAX", "V"),
+    "vmin": ("VMIN", "V"),
+    "min": ("VMIN", "V"),
+    "mean": ("VAVG", "V"),
+    "average": ("VAVG", "V"),
+    "rms": ("VRMS", "V"),
+    "duty": ("PDUTy", "%"),
+    "positive_duty": ("PDUTy", "%"),
+    "negative_duty": ("NDUTy", "%"),
+    "rise_time": ("RTIMe", "s"),
+    "fall_time": ("FTIMe", "s"),
+}
+
+DEFAULT_MEASUREMENTS = [
+    "frequency",
+    "period",
+    "vpp",
+    "mean",
+    "rms",
+    "duty",
+]
+
+
+def read_measurements(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    measurements: list[str] | None = None,
+) -> dict[str, dict[str, object]]:
+    requested = measurements or DEFAULT_MEASUREMENTS
+    results: dict[str, dict[str, object]] = {}
+    with scope.locked():
+        for name in requested:
+            key = _normalize_measurement_name(name)
+            item, unit = MEASUREMENT_ITEMS[key]
+            raw = scope.query(f":MEASure:ITEM? {item},CHANnel{channel}")
+            value, valid = _parse_measurement_value(raw)
+            results[key] = {
+                "value": value,
+                "unit": unit,
+                "raw": raw,
+                "valid": valid,
+                "scpi_item": item,
+            }
+    return results
+
+
+def _normalize_measurement_name(name: str) -> str:
+    key = name.replace("-", "_").strip().lower()
+    if key not in MEASUREMENT_ITEMS:
+        raise ValueError(f"Unsupported measurement {name!r}.")
+    return key
+
+
+def _parse_measurement_value(raw: str) -> tuple[float | None, bool]:
+    stripped = raw.strip()
+    try:
+        value = float(stripped)
+    except ValueError:
+        return None, False
+    if abs(value) >= 9e37:
+        return value, False
+    return value, True
+
+
 def _write_checked(scope: BaseTransport, commands: list[str]) -> None:
     with scope.locked():
         clear_status(scope)

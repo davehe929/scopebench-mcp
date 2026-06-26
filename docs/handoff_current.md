@@ -27,6 +27,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_timebase`
   - `scope_configure_trigger`
   - `scope_configure_acquisition`
+  - `scope_measure`
   - `scope_acquire_screen`
   - `scope_screenshot`
 - Task 1 connection targeting local implementation:
@@ -60,6 +61,12 @@ This file records the current state of the `scope-mcp` implementation so future 
   - Public-tree dry run found no tracked private notes, generated captures,
     vendor binaries, or large files.
   - No-hardware GitHub Actions CI was added.
+- `scope_measure` local implementation:
+  - Reads instrument-side measurements without changing scope settings.
+  - Supports frequency, period, Vpp, min/max, mean, RMS, duty, rise time, and
+    fall time aliases.
+  - Returns raw values, parsed numeric values, units, SCPI item names, and
+    validity flags for sentinel/invalid values.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -121,8 +128,9 @@ Current local status:
 - Task 5 skill, examples, release docs, Apache-2.0 license file, import checks, `compileall`, and `unittest`: complete.
 - Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
 - Final USB/VISA MVP smoke test: complete on DHO804D serial `DHO8N282100201`; see `docs/release_dry_run_20260626.md`.
+- `scope_measure` fake/no-hardware tests and docs: complete. USB/VISA hardware smoke test pending because the instrument was not visible to Windows/VISA during implementation.
 - Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint commit pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` commit pending.
 
 Current hardware validation queue:
 

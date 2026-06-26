@@ -15,6 +15,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_timebase,
     configure_trigger,
     identify,
+    read_measurements,
     read_screen_waveform,
     read_status,
 )
@@ -329,6 +330,46 @@ def scope_configure_acquisition(
         status=status,
         instrument=instrument,
     )
+
+
+def scope_measure(
+    *,
+    channel: int = 1,
+    measurements: list[str] | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        values = read_measurements(
+            scope,
+            channel=channel,
+            measurements=measurements,
+        )
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "channel": channel,
+        "measurements": values,
+    }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
 
 
 def scope_acquire_screen(

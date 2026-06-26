@@ -19,6 +19,7 @@ from scope_mcp.tool_handlers import (
     scope_configure_trigger,
     scope_identify,
     scope_list,
+    scope_measure,
     scope_screenshot,
     scope_status,
 )
@@ -43,6 +44,13 @@ def make_responses() -> dict[str, str]:
         ":CHANnel1:PROBe?": "10",
         ":SYSTem:ERRor?": '0,"No error"',
         ":WAVeform:PREamble?": "0,0,4,0,0.001,0,0,0.1,0,0",
+        ":MEASure:ITEM? FREQuency,CHANnel1": "1.000000E+03",
+        ":MEASure:ITEM? PERiod,CHANnel1": "1.000000E-03",
+        ":MEASure:ITEM? VPP,CHANnel1": "2.500000E+00",
+        ":MEASure:ITEM? VAVG,CHANnel1": "1.000000E-01",
+        ":MEASure:ITEM? VRMS,CHANnel1": "7.070000E-01",
+        ":MEASure:ITEM? PDUTy,CHANnel1": "5.000000E+01",
+        ":MEASure:ITEM? RTIMe,CHANnel1": "9.900000E+37",
     }
 
 
@@ -194,6 +202,37 @@ class ToolHandlerTests(unittest.TestCase):
                 scale_v_per_div=0.1,
                 transport_factory=lambda target: FakeTransport(responses),
             )
+
+    def test_scope_measure_returns_default_measurements(self) -> None:
+        result = scope_measure(
+            channel=1,
+            transport_factory=lambda target: FakeTransport(make_responses()),
+        )
+        self.assertEqual(result["channel"], 1)
+        self.assertEqual(result["measurements"]["frequency"]["value"], 1000.0)
+        self.assertEqual(result["measurements"]["frequency"]["unit"], "Hz")
+        self.assertEqual(result["measurements"]["duty"]["value"], 50.0)
+        self.assertNotIn("instrument", result)
+
+    def test_scope_measure_accepts_custom_measurements_and_serial(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_measure(
+            channel=1,
+            measurements=["rise-time", "vpp"],
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertFalse(result["measurements"]["rise_time"]["valid"])
+        self.assertEqual(result["measurements"]["vpp"]["value"], 2.5)
+        self.assertEqual(
+            transport.commands[:3],
+            [
+                "*IDN?",
+                ":MEASure:ITEM? RTIMe,CHANnel1",
+                ":MEASure:ITEM? VPP,CHANnel1",
+            ],
+        )
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

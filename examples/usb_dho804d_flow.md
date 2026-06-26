@@ -45,7 +45,18 @@ python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(sc
 python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(acquisition_type='normal', memory_depth='AUTO', serial='DHO8N282100201'))"
 ```
 
-## 4. Capture A Screen Image
+## 4. Read Instrument-Side Measurements
+
+Use this when you need concise numerical evidence without reading waveform CSV
+data.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'vpp', 'mean', 'rms', 'duty'], serial='DHO8N282100201'))"
+```
+
+Invalid or unavailable measurements are returned with `valid: False`.
+
+## 5. Capture A Screen Image
 
 Use this when you only need visual state.
 
@@ -60,7 +71,7 @@ captures\example_screen_only\metadata.json
 captures\example_screen_only\screen.png
 ```
 
-## 5. Capture Screen Waveform Evidence
+## 6. Capture Screen Waveform Evidence
 
 Use this when you need data and summary statistics.
 

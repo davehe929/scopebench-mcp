@@ -79,6 +79,17 @@ python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; prin
 Each configuration smoke test should return a `status` object with readback
 fields and should fail if the instrument SCPI error queue reports an error.
 
+MCP handler measurement smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty', 'rise_time', 'fall_time'], serial='DHO8N282100201'))"
+```
+
+The tool should return one entry per requested measurement. Invalid or
+unavailable instrument-side measurements should be reported with `valid: False`
+instead of being treated as confident values.
+
 Standalone screenshot smoke test:
 
 ```powershell

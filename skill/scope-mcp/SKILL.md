@@ -28,11 +28,12 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_timebase`: configure main timebase scale and offset.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
+- `scope_measure`: read concise instrument-side measurements without changing settings.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
 
-Memory waveform capture and measurement tools may be planned, but do not call
-them unless the MCP server actually exposes them.
+Memory waveform capture may be planned, but do not call it unless the MCP
+server actually exposes it.
 
 ## Target Selection
 
@@ -68,9 +69,10 @@ block reads pass on real hardware.
    - choose a timebase that shows a few cycles or the event window
    - set edge trigger source, slope, and level deliberately
 5. Read back status after configuration.
-6. Use `scope_screenshot` when the user only needs to inspect the current screen.
-7. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-8. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
+7. Use `scope_screenshot` when the user only needs to inspect the current screen.
+8. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+9. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -88,6 +90,16 @@ Use `scope_acquire_screen` for small evidence captures:
 - rough frequency or timing estimate
 - trigger sanity
 - saved CSV/JSON evidence for later inspection
+
+Use `scope_measure` for quick numerical checks:
+
+- frequency or period
+- Vpp, min/max, mean, or RMS voltage
+- duty cycle
+- rise/fall time when the signal and instrument can measure it reliably
+
+Treat invalid or sentinel measurement values as inconclusive. Do not turn a
+failed instrument measurement into a confident claim.
 
 Use small point counts first, such as `1000` or `2000`, unless the user asks for
 more detail. Large or deep-memory captures should be intentional and saved to
@@ -107,6 +119,7 @@ When reporting results, include the fields that matter for the user's question:
 - point count and time span
 - sample interval
 - min, max, Vpp, and mean voltage
+- instrument-side measurements and their validity flags
 - trigger status, source, level, and slope
 - channel scale, offset, coupling, and probe ratio
 - timebase scale and offset
