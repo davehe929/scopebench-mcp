@@ -30,7 +30,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
-- `scope_control`: run, stop, or single-shot acquisition, then read back status.
+- `scope_control`: run, stop, or single-shot acquisition, then wait briefly and read back status.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_acquire_memory`: acquire bounded RAW stopped-memory waveform evidence and save files without returning raw arrays.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.

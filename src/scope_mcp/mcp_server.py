@@ -250,6 +250,7 @@ def create_server():
     def scope_control(
         action: str,
         channel: int = 1,
+        wait_s: float = 0.5,
         transport: str = "usb",
         resource: str | None = None,
         serial: str | None = None,
@@ -262,6 +263,7 @@ def create_server():
         return tool_handlers.scope_control(
             action=action,
             channel=channel,
+            wait_s=wait_s,
             transport=transport,
             resource=resource,
             serial=serial,

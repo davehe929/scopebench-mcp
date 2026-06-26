@@ -364,6 +364,10 @@ Observed behavior:
   `trigger_status: TD` in the current bench state.
 - `action="stop"` sent `:STOP` and returned readback status with
   `trigger_status: STOP`.
+- An immediate status query after `:RUN` can briefly return the previous
+  `STOP` state. A delayed readback about 5 seconds later returned
+  `trigger_status: TD`, matching the front-panel RUN indication. The tool now
+  supports a short `wait_s` delay before readback.
 - `:SYSTem:ERRor?` returned `0,"No error"` after the smoke test.
 - The instrument responded to `*IDN?` after the smoke test.
 

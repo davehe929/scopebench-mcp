@@ -211,12 +211,14 @@ Inputs:
 
 - action: `run`, `stop`, or `single`
 - channel
+- wait_s: short delay before status readback, defaulting to 0.5 seconds
 - standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
 
 This tool maps to DHO root commands `:RUN`, `:STOP`, and `:SINGle`. It checks
-the SCPI error queue after the command and reads status back afterward. It is
-useful before memory capture, after a stopped capture, or when the user wants a
-known acquisition state.
+the SCPI error queue after the command, waits briefly, and reads status back
+afterward. The delay helps avoid stale readback immediately after `:RUN` on
+the tested DHO804D. It is useful before memory capture, after a stopped
+capture, or when the user wants a known acquisition state.
 
 ## Response Shape
 

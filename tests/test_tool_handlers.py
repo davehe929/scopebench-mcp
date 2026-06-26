@@ -263,11 +263,13 @@ class ToolHandlerTests(unittest.TestCase):
         result = scope_control(
             action="run",
             channel=1,
+            wait_s=0,
             serial="SN123",
             transport_factory=lambda target: transport,
         )
         self.assertEqual(result["instrument"]["serial"], "SN123")
         self.assertEqual(result["action"], "run")
+        self.assertEqual(result["wait_s"], 0)
         self.assertEqual(result["status"]["channel_scale"], "0.05")
         self.assertIn(":RUN", transport.commands)
         self.assertIn(":SYSTem:ERRor?", transport.commands)
@@ -280,6 +282,15 @@ class ToolHandlerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "action"):
             scope_control(
                 action="pause",
+                wait_s=0,
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
+    def test_scope_control_rejects_negative_wait(self) -> None:
+        with self.assertRaisesRegex(ValueError, "wait_s"):
+            scope_control(
+                action="run",
+                wait_s=-1,
                 transport_factory=lambda target: FakeTransport(make_responses()),
             )
 

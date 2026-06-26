@@ -91,8 +91,10 @@ This file records the current state of the `scope-mcp` implementation so future 
     response returns only summary metadata and file paths.
 - `scope_control` local implementation:
   - Supports `run`, `stop`, and `single` acquisition actions.
-  - Checks the SCPI error queue after the root command and returns readback
-    status.
+  - Checks the SCPI error queue after the root command, waits briefly, and
+    returns readback status.
+  - Uses `wait_s=0.5` by default because immediate DHO804D status readback
+    after `:RUN` can briefly return the previous `STOP` state.
   - USB/VISA hardware smoke test passed for `run` and `stop` on DHO804D serial
     `DHO8N282100201`; `single` is covered by fake/no-hardware tests.
 - No-hardware tests with fake transport.

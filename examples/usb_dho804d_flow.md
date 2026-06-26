@@ -71,7 +71,7 @@ python -c "from scope_mcp.tool_handlers import scope_autoscale; print(scope_auto
 Use this when you need an explicit RUN or STOP state.
 
 ```powershell
-python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, serial='DHO8N282100201'))"
 ```
 
 ## 7. Capture A Screen Image

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -424,6 +425,7 @@ def scope_control(
     *,
     action: str,
     channel: int = 1,
+    wait_s: float = 0.5,
     transport: str = "usb",
     resource: str | None = None,
     serial: str | None = None,
@@ -433,6 +435,8 @@ def scope_control(
     transport_factory: TransportFactory | None = None,
     resource_lister: ResourceLister | None = None,
 ) -> dict:
+    if wait_s < 0:
+        raise ValueError("wait_s must be non-negative.")
     target = _target_dict(
         transport=transport,
         resource=resource,
@@ -444,6 +448,8 @@ def scope_control(
     with open_transport(target, transport_factory, resource_lister) as scope:
         instrument = _identify_if_requested(scope, serial)
         control_acquisition(scope, action)
+        if wait_s:
+            time.sleep(wait_s)
         status = read_status(scope, channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
     result = {
@@ -451,6 +457,7 @@ def scope_control(
         "resource": resolved_resource,
         "channel": channel,
         "action": action,
+        "wait_s": wait_s,
         "status": status,
     }
     if instrument is not None:

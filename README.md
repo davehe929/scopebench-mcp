@@ -150,7 +150,7 @@ Typical workflow:
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channel=1, measurements=["frequency", "vpp", "rms"], serial="...")` for concise instrument-side values.
 8. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-9. `scope_control(action="run" | "stop" | "single", serial="...")` when acquisition state needs to be explicit.
+9. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
 10. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
 11. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 12. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.

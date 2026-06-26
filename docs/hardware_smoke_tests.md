@@ -108,7 +108,7 @@ MCP handler acquisition-control smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, serial='DHO8N282100201'))"
 ```
 
 The `run` result should read back a non-STOP trigger state such as `TD`, `RUN`,
