@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "MCP server and skill for AI-controlled oscilloscopes."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [
   { name = "scope-mcp contributors" }
 ]

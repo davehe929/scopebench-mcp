@@ -33,6 +33,17 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `open_source_release_strategy.md`
   Private-development/public-release strategy, GitHub platform choice, Apache-2.0 license decision, and clean public history policy.
 
+## Examples
+
+- `../examples/mcp_client_config.json`
+  Minimal MCP client configuration for launching `scope-mcp`.
+
+- `../examples/usb_dho804d_flow.md`
+  USB/VISA DHO804D discovery, configuration, screenshot, and screen waveform flow.
+
+- `../examples/capture_report_example.md`
+  Example response shapes and capture report file layout.
+
 ## RIGOL / Hardware Notes
 
 - `rigol_dho804d_scope_notes.md`

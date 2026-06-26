@@ -1,85 +1,124 @@
-﻿---
+---
 name: scope-mcp
-description: Use when an AI agent needs to control a supported oscilloscope through the scope-mcp MCP server, configure channels/timebase/trigger, acquire waveform data, or interpret captured oscilloscope evidence.
+description: Use when an AI agent needs to control a supported oscilloscope through the scope-mcp MCP server, configure channels/timebase/trigger/acquisition, capture screenshots or waveform evidence, and summarize oscilloscope data safely.
 ---
 
-# scope-mcp Skill Draft
+# scope-mcp
 
-Use this skill when the user asks you to use an oscilloscope through `scope-mcp`.
+Use this skill when the user asks you to use an oscilloscope through the
+`scope-mcp` MCP server.
 
 ## Core Rule
 
-The MCP server controls the instrument. This skill tells you how to use those tools safely and effectively.
+The MCP server performs hardware access. This skill tells you how to use the
+tools safely, choose conservative oscilloscope settings, and return concise
+evidence instead of dumping large waveform arrays into chat.
 
-## Default Workflow
-
-1. Confirm what the user connected: channel, signal name, expected voltage range, expected frequency or event.
-2. Call `scope_list` or `scope_identify`.
-3. Call `scope_status` before changing settings or acquiring data.
-4. Use conservative channel scale and trigger settings.
-5. Prefer `scope_acquire_screen` with a small point count first.
-6. Save raw waveform data, metadata, and a screen/preview image to files; return summary statistics and paths in the conversation.
-7. Only use memory-depth captures when the user needs a rare event, long history, or stopped acquisition.
+The user remains responsible for physical probing, probe ground, isolation,
+voltage limits, and power state. If a measurement involves mains voltage, motor
+drives, battery packs, high current, or non-isolated supplies, stop and ask for
+explicit safety confirmation before suggesting or applying measurement settings.
 
 ## Current Tools
 
-- `scope_list`: list USB resources or return a configured LAN target. LAN targets are not verified unless the tool response says so.
+- `scope_list`: list USB VISA resources or echo a configured LAN target.
 - `scope_identify`: query and parse `*IDN?`.
-- `scope_status`: read trigger, timebase, acquisition, and channel status.
-- `scope_acquire_screen`: read a limited screen waveform, save CSV/metadata/local preview files, try to save a real scope screen image, and return concise evidence.
+- `scope_status`: read common channel, timebase, trigger, acquisition, and waveform status.
+- `scope_configure_channel`: configure display, coupling, probe ratio, scale, and offset.
+- `scope_configure_timebase`: configure main timebase scale and offset.
+- `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
+- `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
+- `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
+- `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
 
-Memory waveform capture is planned but not implemented in the current tool set. Do not call `scope_acquire_memory` unless the tool is actually available.
+Memory waveform capture and measurement tools may be planned, but do not call
+them unless the MCP server actually exposes them.
 
-## Do Not
+## Target Selection
 
-- Do not assume physical probing is safe.
-- Do not read millions of samples into the chat response.
-- Do not silently change risky settings when the signal may be high voltage or non-isolated.
-- Do not treat autoscale as the final answer; use it as a starting point, then read back the resulting settings.
+For USB targets, prefer explicit identity when the user has provided it:
+
+```json
+{
+  "transport": "usb",
+  "serial": "DHO8N282100201"
+}
+```
+
+If both `resource` and `serial` are available, pass both. Treat `resource` as
+the transport address and `serial` as an identity constraint. When `serial` is
+provided, `scope-mcp` uses `*IDN?` as the final authority and fails if the
+opened instrument serial does not match.
+
+If multiple USB scopes are present and no explicit target was provided, ask the
+user to choose a `resource` or `serial` instead of guessing.
+
+For LAN targets, pass `host` and `port` explicitly. LAN support must be treated
+as unverified for a model until `*IDN?`, status, waveform capture, and binary
+block reads pass on real hardware.
+
+## Default Workflow
+
+1. Ask or confirm what is physically connected: channel, signal name, expected voltage range, expected frequency or event, and any safety-sensitive context.
+2. Call `scope_list` or `scope_identify` to confirm the target.
+3. Call `scope_status` before changing settings.
+4. Configure conservatively:
+   - set probe ratio before channel scale
+   - use a safe volts/div estimate
+   - choose a timebase that shows a few cycles or the event window
+   - set edge trigger source, slope, and level deliberately
+5. Read back status after configuration.
+6. Use `scope_screenshot` when the user only needs to inspect the current screen.
+7. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+8. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
-Use screen waveform for quick checks:
+Use `scope_screenshot` for a quick visual check:
 
-- continuity of signal
+- front-panel state
+- graticule, markers, measurements, menus
+- trigger and channel indicators
+- whether the displayed waveform is plausible before reading data
+
+Use `scope_acquire_screen` for small evidence captures:
+
+- waveform shape
 - approximate voltage range
-- frequency estimate
+- rough frequency or timing estimate
 - trigger sanity
-- smoke tests
+- saved CSV/JSON evidence for later inspection
 
-Use memory waveform only when needed:
+Use small point counts first, such as `1000` or `2000`, unless the user asks for
+more detail. Large or deep-memory captures should be intentional and saved to
+files with summary statistics only.
 
-- startup transient
-- rare glitch
-- long acquisition
-- detailed edge timing
-
-Future memory waveform tools should first check trigger/acquisition status. Memory capture should be done from a stopped acquisition for consistent data. If the scope is running or waiting for trigger, stop acquisition first when the user has asked for a memory capture; after capture, resume only if that is appropriate for the task.
-
-Large captures must be saved to files, with only summaries returned to the user.
-
-Prefer capture reports that include images. `screen_image` is the real oscilloscope display when direct screenshot capture succeeds; `preview_image` is the local waveform rendering and is always useful as a fallback. The real scope screenshot is better for graticule, channel markers, trigger level, measurements, and menus. The rendered preview is better for quick portable review of the acquired samples.
+Prefer capture reports with both `preview_image` and `screen_image` when
+available. The real scope screenshot is best for UI context; the local preview
+is portable and remains useful when direct screenshot capture fails.
 
 ## Useful Summary Fields
 
+When reporting results, include the fields that matter for the user's question:
+
+- instrument model, serial, and firmware
+- transport and target
 - channel
-- point count
-- time span
+- point count and time span
 - sample interval
-- min voltage
-- max voltage
-- Vpp
-- mean
-- frequency estimate if reliable
-- trigger status
-- channel scale and offset
-- timebase scale
-- waveform data path
+- min, max, Vpp, and mean voltage
+- trigger status, source, level, and slope
+- channel scale, offset, coupling, and probe ratio
+- timebase scale and offset
 - metadata path
-- preview image path
-- screen image path when available
+- waveform CSV path, when acquired
+- preview image path, when available
+- screen image path, when available
 
-## Safety Boundary
+## Do Not
 
-The user is responsible for physical wiring, probe ground, voltage limits, isolation, and power state. If a measurement involves mains voltage, motor drive, battery packs, high current, or non-isolated supplies, stop and ask for explicit safety confirmation.
-
+- Do not claim physical electrical safety has been verified.
+- Do not silently change settings for high-voltage or non-isolated measurements.
+- Do not use autoscale as a final answer; if an autoscale tool exists later, treat it as a starting point and read back the resulting settings.
+- Do not read millions of samples directly into the response.
+- Do not mark LAN support as verified from socket-connect results alone; confirm ARP/MAC reachability and real SCPI responses.

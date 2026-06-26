@@ -38,8 +38,30 @@ This example follows the current `scope_acquire_screen` response shape. The exac
     "directory": "captures/example_pwm_ch1",
     "metadata": "captures/example_pwm_ch1/metadata.json",
     "waveform_csv": "captures/example_pwm_ch1/waveform.csv",
-    "preview_image": "captures/example_pwm_ch1/preview.png"
-  }
+    "preview_image": "captures/example_pwm_ch1/preview.png",
+    "screen_image": "captures/example_pwm_ch1/screen.png"
+  },
+  "screenshot_method": "display_png"
 }
 ```
 
+For a standalone `scope_screenshot` response, no waveform CSV is written:
+
+```json
+{
+  "instrument": {
+    "vendor": "RIGOL TECHNOLOGIES",
+    "model": "DHO804D",
+    "serial": "DHO8N282100201",
+    "firmware": "00.01.05"
+  },
+  "transport": "usb",
+  "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
+  "files": {
+    "directory": "captures/example_screen_only",
+    "metadata": "captures/example_screen_only/metadata.json",
+    "screen_image": "captures/example_screen_only/screen.png"
+  },
+  "screenshot_method": "display_png"
+}
+```

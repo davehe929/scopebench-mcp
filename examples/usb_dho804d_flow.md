@@ -1,0 +1,84 @@
+# USB DHO804D Example Flow
+
+This flow assumes a RIGOL DHO804D connected through the rear USB DEVICE port and
+a working Windows VISA runtime.
+
+Verified device used during development:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+```
+
+## 1. Confirm The Instrument
+
+Compatibility CLI:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py list
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
+```
+
+MCP handlers from a local Python shell:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_list; print(scope_list())"
+python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(serial='DHO8N282100201'))"
+```
+
+## 2. Read Status
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_status; print(scope_status(channel=1, serial='DHO8N282100201'))"
+```
+
+## 3. Configure Conservatively
+
+For DHO804D firmware `00.01.05`, set probe ratio before channel scale. The
+current driver does this internally for `scope_configure_channel`.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', probe_ratio=10, scale_v_per_div=0.1, offset_v=0, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(source_channel=1, level_v=0.14, slope='positive', serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(acquisition_type='normal', memory_depth='AUTO', serial='DHO8N282100201'))"
+```
+
+## 4. Capture A Screen Image
+
+Use this when you only need visual state.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(captures_dir='captures', capture_name='example_screen_only', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+Expected files:
+
+```text
+captures\example_screen_only\metadata.json
+captures\example_screen_only\screen.png
+```
+
+## 5. Capture Screen Waveform Evidence
+
+Use this when you need data and summary statistics.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='example_ch1', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+Expected files:
+
+```text
+captures\example_ch1\metadata.json
+captures\example_ch1\waveform.csv
+captures\example_ch1\preview.png
+captures\example_ch1\screen.png
+```
+
+## Safety Boundary
+
+These commands control the oscilloscope. They do not verify probe grounding,
+isolation, voltage limits, or whether the circuit is safe to measure. The human
+operator remains responsible for physical measurement safety.

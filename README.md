@@ -46,6 +46,8 @@ scripts/         Temporary dev/test helper scripts
 
 ## Quickstart
 
+### Install
+
 Install the core package for driver and capture development:
 
 ```powershell
@@ -64,6 +66,8 @@ Run the no-hardware tests:
 python -m unittest discover -s tests
 ```
 
+### Start The MCP Server
+
 Run the MCP server:
 
 ```powershell
@@ -71,6 +75,46 @@ scope-mcp
 ```
 
 On Windows, editable installs usually place `scope-mcp.exe` in a Python `Scripts` directory. If your MCP client cannot find `scope-mcp`, add that `Scripts` directory to `PATH` or use the full path in the MCP client config.
+
+Minimal MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "scope-mcp": {
+      "command": "scope-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+See `examples/mcp_client_config.json` for a Windows note and a full-path variant.
+
+### USB/VISA Smoke Test
+
+For the verified DHO804D path, connect the PC to the rear USB DEVICE port and
+confirm your VISA runtime can see the instrument:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py list
+python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
+```
+
+Expected verified identity:
+
+```text
+RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+```
+
+The compatibility CLI keeps the same default behavior and also accepts an
+optional serial check:
+
+```powershell
+python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
+```
+
+### Common MCP Tool Flow
 
 The initial MCP tools are:
 
@@ -92,21 +136,34 @@ If multiple matching USB scopes are connected and neither `resource` nor
 `serial` is provided, the MCP layer asks for an explicit target instead of
 silently selecting one.
 
-The DHO804D compatibility CLI remains available through the module path:
+Typical workflow:
 
-```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py list
-python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
-python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
-python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
-```
+1. `scope_list`
+2. `scope_identify(serial="...")`
+3. `scope_status(channel=1, serial="...")`
+4. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", serial="...")`
+5. `scope_configure_timebase(scale_s_per_div=0.001, serial="...")`
+6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
+7. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+8. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 
-The compatibility CLI keeps the same default behavior and also accepts an
-optional serial check:
+Capture tools save large evidence to files and return paths plus concise JSON.
+A normal screen waveform report contains:
 
-```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
-```
+- `metadata.json`
+- `waveform.csv`
+- `preview.png`
+- `screen.png` when direct oscilloscope screenshot capture succeeds
+
+`scope_screenshot` is screen-only and does not write waveform CSV data.
+
+### LAN Status
+
+LAN TCP SCPI is implemented as a manual `host`/`port` transport, but it is not
+yet verified on the DHO804D. Direct PC-to-scope Ethernet testing showed that
+socket-connect results can be misleading when host tunnel routes are active.
+Before claiming LAN support for any setup, confirm ARP/MAC reachability and then
+validate `*IDN?`, status reads, waveform reads, and binary block screenshots.
 
 ## Existing Assets Imported
 
@@ -143,7 +200,9 @@ The AI can control the oscilloscope and analyze data, but the user remains respo
 
 ## Status
 
-This is an early standalone project seed created from the initial DHO804D validation work. The first transport/driver split, capture report writer, LAN transport skeleton, MCP MVP tools, and DHO804D screen image capture are implemented with no-hardware tests. Real hardware validation is still required before claiming broad device support.
+This is an early standalone project seed created from the initial DHO804D validation work. USB/VISA is verified on one DHO804D for identity, status, configuration tools, screen waveform capture, and direct screen image capture. LAN TCP support is implemented locally with fake TCP tests, but DHO804D LAN hardware validation is still blocked on reliable network reachability and protocol confirmation.
+
+This project is not affiliated with RIGOL. RIGOL is a trademark of its owner.
 
 ## Project Memory
 

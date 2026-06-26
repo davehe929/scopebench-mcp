@@ -47,6 +47,14 @@ This file records the current state of the `scope-mcp` implementation so future 
     PC-to-scope Ethernet did not produce a reliable ARP path in the latest
     isolated-subnet test. Earlier apparent TCP connects were invalidated by a
     host tunnel route. See `docs/compatibility_matrix.md`.
+- Task 5 release-preparation local implementation:
+  - `skill/scope-mcp/SKILL.md` matches the implemented MCP tools.
+  - README includes USB/VISA smoke test, MCP client config, common tool flow,
+    capture report outputs, and LAN validation caveat.
+  - Examples include MCP client config, DHO804D USB workflow, and capture report
+    response shapes.
+  - Apache-2.0 `LICENSE` file is present and `pyproject.toml` license metadata
+    is aligned.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -105,9 +113,10 @@ Current local status:
 - Task 2 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
 - Task 3 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
 - Task 4 fake/no-hardware tests, implementation, docs, `compileall`, and `unittest`: complete.
+- Task 5 skill, examples, release docs, Apache-2.0 license file, import checks, `compileall`, and `unittest`: complete.
 - Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
 - Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
-- Commits: pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 commit pending.
 
 Current hardware validation queue:
 
