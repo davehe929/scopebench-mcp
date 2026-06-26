@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import statistics
+import time
 
 from scope_mcp.models import Waveform
 from scope_mcp.transports.base import BaseTransport
@@ -176,6 +177,22 @@ def configure_acquisition(
             raise ValueError("averages must be positive.")
         commands.append(f":ACQuire:AVERages {averages}")
     _write_checked(scope, commands)
+
+
+def autoscale(scope: BaseTransport, *, wait_s: float = 3.0) -> None:
+    if wait_s < 0:
+        raise ValueError("wait_s must be non-negative.")
+    with scope.locked():
+        clear_status(scope)
+        scope.write(":AUToset\n")
+        if wait_s:
+            time.sleep(wait_s)
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors after autoscale: "
+                + "; ".join(errors)
+            )
 
 
 MEASUREMENT_ITEMS = {

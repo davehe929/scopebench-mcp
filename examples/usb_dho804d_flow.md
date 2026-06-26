@@ -56,7 +56,17 @@ python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measur
 
 Invalid or unavailable measurements are returned with `valid: False`.
 
-## 5. Capture A Screen Image
+## 5. Optional Autoscale Starting Point
+
+Only run autoscale after the human operator confirms the physical probing and
+signal are safe for autoscale. The returned status is a starting point, not a
+final configuration.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_autoscale; print(scope_autoscale(channel=1, confirm_physical_setup=True, wait_s=5, serial='DHO8N282100201'))"
+```
+
+## 6. Capture A Screen Image
 
 Use this when you only need visual state.
 
@@ -71,7 +81,7 @@ captures\example_screen_only\metadata.json
 captures\example_screen_only\screen.png
 ```
 
-## 6. Capture Screen Waveform Evidence
+## 7. Capture Screen Waveform Evidence
 
 Use this when you need data and summary statistics.
 

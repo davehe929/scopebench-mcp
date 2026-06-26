@@ -221,6 +221,32 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_autoscale(
+        channel: int = 1,
+        confirm_physical_setup: bool = False,
+        wait_s: float = 3.0,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 10000,
+    ) -> dict:
+        """Run oscilloscope autoscale, then return readback status."""
+
+        return tool_handlers.scope_autoscale(
+            channel=channel,
+            confirm_physical_setup=confirm_physical_setup,
+            wait_s=wait_s,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_acquire_screen(
         channel: int = 1,
         points: int = 1000,

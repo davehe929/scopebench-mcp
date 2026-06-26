@@ -166,6 +166,25 @@ directly and returns raw values, parsed numeric values, units, SCPI item names,
 and a `valid` flag. Sentinel values such as `9.9E37` indicate invalid or
 unavailable measurements and should be returned as `valid: false`, not hidden.
 
+### `scope_autoscale`
+
+Run the oscilloscope autoscale function, wait briefly, check the SCPI error
+queue, and return readback status.
+
+Inputs:
+
+- channel
+- confirm_physical_setup: required boolean confirmation. The tool should fail
+  unless this is true.
+- wait_s: settle time after autoscale, defaulting to a short delay.
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+This tool changes oscilloscope settings. It must not be treated as a final
+answer. It is only a way to get an initial display state when the user has
+confirmed that the physical probing and signal are safe for autoscale. The
+response must include readback status so the caller can decide whether to keep,
+adjust, or replace the resulting settings.
+
 ## Response Shape
 
 Prefer structured JSON like:

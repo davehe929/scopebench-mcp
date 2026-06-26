@@ -13,6 +13,7 @@ from fakes import FakeTransport
 from scope_mcp.tool_handlers import (
     parse_idn,
     scope_acquire_screen,
+    scope_autoscale,
     scope_configure_acquisition,
     scope_configure_channel,
     scope_configure_timebase,
@@ -233,6 +234,27 @@ class ToolHandlerTests(unittest.TestCase):
                 ":MEASure:ITEM? VPP,CHANnel1",
             ],
         )
+
+    def test_scope_autoscale_requires_confirmation(self) -> None:
+        with self.assertRaisesRegex(ValueError, "confirm_physical_setup"):
+            scope_autoscale(
+                transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
+    def test_scope_autoscale_writes_command_and_returns_readback(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_autoscale(
+            channel=1,
+            confirm_physical_setup=True,
+            wait_s=0,
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["status"]["channel_scale"], "0.05")
+        self.assertIn(":AUToset", transport.commands)
+        self.assertIn(":SYSTem:ERRor?", transport.commands)
+        self.assertIn("starting point", result["note"])
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

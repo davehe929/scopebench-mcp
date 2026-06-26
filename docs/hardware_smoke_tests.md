@@ -90,6 +90,20 @@ The tool should return one entry per requested measurement. Invalid or
 unavailable instrument-side measurements should be reported with `valid: False`
 instead of being treated as confident values.
 
+MCP handler autoscale smoke test:
+
+Only run this after the human operator confirms the physical probing and signal
+are safe for autoscale. This command changes oscilloscope settings.
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_autoscale; print(scope_autoscale(channel=1, confirm_physical_setup=True, wait_s=5, serial='DHO8N282100201'))"
+```
+
+The result should include a `status` object with readback channel, timebase,
+trigger, and acquisition fields. Treat these settings as an initial display
+state, not as final measurement settings.
+
 Standalone screenshot smoke test:
 
 ```powershell

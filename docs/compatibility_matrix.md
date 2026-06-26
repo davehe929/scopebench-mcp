@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, instrument-side measurements, screen waveform capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, autoscale, instrument-side measurements, screen waveform capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Blocked on network/protocol validation | Static LAN settings can be configured on the scope, but direct PC-to-scope Ethernet did not produce a reliable ARP path in the latest test. Earlier apparent TCP connects were invalidated by a host tunnel route. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
@@ -254,4 +254,48 @@ Observed measurement behavior:
 - `scope_measure` correctly returned those sentinel values with `valid: false`.
 - `:SYSTem:ERRor?` returned `0,"No error"` after the measurement smoke test.
 - The instrument responded to `*IDN?` after the measurement smoke test.
+
+### 2026-06-26 - DHO804D USB/VISA MCP Autoscale Smoke Test
+
+Validated the current `scope_autoscale` MCP handler path over USB/VISA with
+serial targeting after explicit human confirmation that the physical setup was
+ready for autoscale:
+
+```text
+scope_autoscale(
+  channel=1,
+  confirm_physical_setup=True,
+  wait_s=5,
+  serial="DHO8N282100201",
+)
+```
+
+SCPI command note:
+
+- An earlier hardware smoke attempt sent `:AUToscale` and the DHO804D returned
+  `-100,"Command err"`, which also appeared on the instrument display as a
+  remote command error.
+- The DHO800 Programming Guide documents `:AUToset` as the waveform automatic
+  setup command.
+- `:SYSTem:AUToscale` only enables/disables the AUTO feature; it is not the
+  command that executes autoscale.
+
+Corrected command behavior:
+
+- `scope_autoscale` now sends `:AUToset`.
+- The corrected smoke test returned readback status successfully.
+- `:SYSTem:ERRor?` returned `0,"No error"` after the corrected smoke test.
+- The instrument responded to `*IDN?` after the corrected smoke test.
+
+Observed readback highlights:
+
+```text
+trigger_status: TD
+trigger_mode: EDGE
+trigger_source: CHAN1
+trigger_level: 1.488351E-1
+time_scale: 2.000000E-4
+channel_scale: 5.000000E-02
+channel_offset: -1.488351E-01
+```
 

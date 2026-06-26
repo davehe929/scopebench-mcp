@@ -9,6 +9,7 @@ from typing import Callable, Iterator
 
 from scope_mcp.capture import write_capture_report, write_screenshot_report
 from scope_mcp.drivers.rigol_dho import (
+    autoscale,
     capture_screen_image,
     configure_acquisition,
     configure_channel,
@@ -366,6 +367,51 @@ def scope_measure(
         "resource": resolved_resource,
         "channel": channel,
         "measurements": values,
+    }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
+def scope_autoscale(
+    *,
+    channel: int = 1,
+    confirm_physical_setup: bool = False,
+    wait_s: float = 3.0,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 10000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    if not confirm_physical_setup:
+        raise ValueError(
+            "scope_autoscale changes oscilloscope settings. Pass "
+            "confirm_physical_setup=True only after the human operator confirms "
+            "the physical probing and signal are safe for autoscale."
+        )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        autoscale(scope, wait_s=wait_s)
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "channel": channel,
+        "status": status,
+        "note": "Autoscale is a starting point only; use the returned readback status before deciding final settings.",
     }
     if instrument is not None:
         result["instrument"] = instrument

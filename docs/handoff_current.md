@@ -28,6 +28,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_trigger`
   - `scope_configure_acquisition`
   - `scope_measure`
+  - `scope_autoscale`
   - `scope_acquire_screen`
   - `scope_screenshot`
 - Task 1 connection targeting local implementation:
@@ -70,6 +71,14 @@ This file records the current state of the `scope-mcp` implementation so future 
   - USB/VISA hardware smoke test passed on DHO804D serial `DHO8N282100201`.
     Current bench signal state returned `9.9000E+37` sentinel values, correctly
     reported as `valid: false`, with no SCPI errors.
+- `scope_autoscale` local implementation:
+  - Requires explicit `confirm_physical_setup=True` before changing settings.
+  - Runs DHO800 waveform auto setup with `:AUToset`, waits briefly, checks the
+    SCPI error queue, and returns readback status.
+  - DHO800 Programming Guide uses `:AUToset` for the AUTO operation.
+    `:SYSTem:AUToscale` only enables/disables the AUTO feature.
+  - Documents that autoscale is only an initial display state, not final
+    measurement settings.
 - No-hardware tests with fake transport.
 
 ## Verified Hardware
@@ -132,8 +141,9 @@ Current local status:
 - Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
 - Final USB/VISA MVP smoke test: complete on DHO804D serial `DHO8N282100201`; see `docs/release_dry_run_20260626.md`.
 - `scope_measure` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
+- `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - Task 4 LAN hardware smoke test: local TCP implementation complete, but real hardware validation is blocked on the network path before protocol validation. Next attempt should use a small switch/router or Wi-Fi client bridge rather than direct Ethernet.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test doc commit pending.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` commit pending.
 
 Current hardware validation queue:
 

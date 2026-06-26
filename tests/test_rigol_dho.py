@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scope_mcp.drivers.rigol_dho import (
+    autoscale,
     capture_screen_image,
     configure_acquisition,
     configure_channel,
@@ -129,6 +130,27 @@ class RigolDhoDriverTests(unittest.TestCase):
         transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
         with self.assertRaisesRegex(Exception, "SCPI errors"):
             configure_channel(transport, channel=1, scale_v_per_div=0.1)
+
+    def test_autoscale_writes_command_and_checks_errors(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        autoscale(transport, wait_s=0)
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":AUToset",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_autoscale_rejects_negative_wait(self) -> None:
+        with self.assertRaisesRegex(ValueError, "wait_s"):
+            autoscale(FakeTransport(), wait_s=-1)
+
+    def test_autoscale_raises_on_error_queue(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
+        with self.assertRaisesRegex(Exception, "SCPI errors"):
+            autoscale(transport, wait_s=0)
 
     def test_read_measurements_queries_expected_items(self) -> None:
         transport = FakeTransport(

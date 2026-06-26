@@ -29,6 +29,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
+- `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
 
@@ -70,9 +71,10 @@ block reads pass on real hardware.
    - set edge trigger source, slope, and level deliberately
 5. Read back status after configuration.
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
-7. Use `scope_screenshot` when the user only needs to inspect the current screen.
-8. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-9. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+7. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
+8. Use `scope_screenshot` when the user only needs to inspect the current screen.
+9. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+10. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 

@@ -126,6 +126,7 @@ The initial MCP tools are:
 - `scope_configure_trigger`
 - `scope_configure_acquisition`
 - `scope_measure`
+- `scope_autoscale`
 - `scope_acquire_screen`
 - `scope_screenshot`
 
@@ -146,8 +147,9 @@ Typical workflow:
 5. `scope_configure_timebase(scale_s_per_div=0.001, serial="...")`
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channel=1, measurements=["frequency", "vpp", "rms"], serial="...")` for concise instrument-side values.
-8. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-9. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+8. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
+9. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+10. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 A normal screen waveform report contains:
@@ -185,6 +187,7 @@ The first public version should make these operations easy for an AI agent:
 - Configure channel scale, offset, coupling, probe ratio, and display.
 - Configure timebase and trigger.
 - Read concise instrument-side measurements such as frequency, Vpp, mean, RMS, and duty cycle.
+- Run autoscale as an explicitly confirmed starting point, then read back the resulting settings.
 - Acquire a small screen waveform and return summary statistics plus saved data, local preview, and real screen image files when supported.
 - Optionally acquire stopped memory waveform in chunks.
 - Return all results as structured JSON suitable for an AI agent.
