@@ -70,6 +70,39 @@ Connection failures should return structured `reachable: false` results so an
 agent can distinguish an unavailable HTTP service from invalid tool input.
 This tool must not open WebSocket control channels or send click/touch events.
 
+### `scope_webcontrol_capture`
+
+Open the discovered WebControl `control.html` page in a headless Playwright
+browser and save the remote-panel canvas as evidence.
+
+Inputs:
+
+- host: required LAN hostname or IP address
+- web_port: HTTP port, default 80
+- timeout_ms: page/video readiness timeout
+- settle_ms: short delay after a decoded keyframe, default 1500
+- browser_channel: `chromium`, `chrome`, or `msedge`
+- captures_dir and optional capture_name
+
+The tool must:
+
+- reuse W1 discovery and reject cross-origin control-page links
+- import Playwright only when this optional tool is called
+- wait for `canvas#pic`
+- observe the page's H.264 decoder and require an IDR NAL type (`nal & 0x1f == 5`)
+- save `remote_panel.png` and `metadata.json`
+- report canvas dimensions, decoded packet count, and observed keyframe count
+- close browser context and browser on success or failure
+- never send pointer, touch, keyboard, or gesture input
+
+The current DHO804D page opens its own video/control WebSocket connections as
+part of WebControl initialization. W2 does not send messages on the control
+socket. It only observes the video decoder and captures the rendered canvas.
+
+The capture reflects the current scope state. If a stable waveform is required,
+configure or autoset the scope as a separate, explicitly authorized operation
+before calling this read-only tool.
+
 ### `scope_identify`
 
 Return `*IDN?` parsed into vendor, model, serial, firmware, and raw string.

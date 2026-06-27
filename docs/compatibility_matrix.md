@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Port `5025` refused connections on the tested unit. |
-| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Read-only discovery verified | Bounded `GET /` on port `80` returned `200 OK`, title `RIGOL Web Control`, and a `control.html` link. Browser viewing and remote input are not yet implemented. |
+| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Read-only capture verified | Port `80` discovery and Playwright capture of the `1024 x 600` `control.html` canvas passed. Remote input is not implemented. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -43,6 +43,31 @@ Detected evidence:
 The probe performed only a bounded `HTTP GET /`. It did not open WebSocket
 channels or send pointer/touch input. This validation covers W1 discovery only;
 it does not claim browser-panel viewing or automated remote control.
+
+### 2026-06-27 - DHO804D LAN WebControl W2 Smoke Test
+
+Validated `scope_webcontrol_capture` with headless Microsoft Edge against the
+instrument-provided `control.html` page.
+
+Observed result after a separately authorized autoset prepared a stable waveform:
+
+```text
+page_url: http://192.168.42.3/control.html
+selector: #pic
+canvas: 1024 x 600
+decoded_packets: 94
+keyframes_observed: 12
+remote_panel.png: valid 1024 x 600 PNG with stable triggered waveform
+```
+
+The DHO804D firmware emitted H.264 NAL headers such as `0x25`, so IDR
+detection uses the standard low-five-bit NAL type
+(`header & 0x1f == 5`) rather than comparing the entire byte with `0x65`.
+
+Two consecutive independent browser capture sessions passed. Browser contexts
+and browsers were closed after each call. W2 sent no pointer/touch input and did
+not run autoset or change oscilloscope settings; autoset was a separate smoke
+test preparation step.
 
 ### 2026-06-26 - DHO804D USB/VISA Smoke Test
 

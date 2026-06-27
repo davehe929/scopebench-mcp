@@ -13,6 +13,9 @@ authors = [
 mcp = [
   "mcp[cli]>=1.27,<2",
 ]
+webcontrol = [
+  "playwright>=1.52,<2",
+]
 
 [project.scripts]
 scope-mcp = "scope_mcp.__main__:main"

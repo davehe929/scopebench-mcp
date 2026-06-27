@@ -182,6 +182,39 @@ webcontrol_detected: true
 control_page_url: http://192.168.42.3/control.html
 ```
 
+Read-only WebControl browser capture smoke test:
+
+```powershell
+python -m pip install -e ".[webcontrol]"
+python -c "from scope_mcp.tool_handlers import scope_webcontrol_capture; print(scope_webcontrol_capture(host='192.168.42.3', web_port=80, timeout_ms=30000, settle_ms=1500, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w2'))"
+```
+
+Use `browser_channel="chromium"` after running `playwright install chromium`,
+or `msedge` when Microsoft Edge is installed.
+
+Expected files:
+
+- `captures\hardware_smoke_lan_webcontrol_w2\metadata.json`
+- `captures\hardware_smoke_lan_webcontrol_w2\remote_panel.png`
+
+Verified on 2026-06-27 after a separately authorized autoset prepared a stable
+test waveform:
+
+```text
+page_url: http://192.168.42.3/control.html
+selector: #pic
+width: 1024
+height: 600
+decoded_packets: 94
+keyframes_observed: 12
+PNG size: 1024 x 600
+```
+
+Two consecutive independent capture sessions also passed, each observing at
+least one keyframe before saving. Autoset is test preparation, not part of
+`scope_webcontrol_capture`; W2 itself sends no remote-panel input and does not
+change trigger or acquisition settings.
+
 Recommended DHO804D bring-up uses USB/VISA first, because the LAN path may not
 be reachable until static settings are applied:
 

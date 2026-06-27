@@ -8,7 +8,11 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Callable, Iterator
 
-from scope_mcp.capture import write_capture_report, write_screenshot_report
+from scope_mcp.capture import (
+    write_capture_report,
+    write_screenshot_report,
+    write_webcontrol_capture_report,
+)
 from scope_mcp.drivers.rigol_dho import (
     autoscale,
     capture_screen_image,
@@ -34,11 +38,18 @@ from scope_mcp.transports.visa import (
     select_usb_resource,
 )
 from scope_mcp.webcontrol import probe_webcontrol
+from scope_mcp.webcontrol_browser import (
+    BrowserPanelCapture,
+    capture_webcontrol_panel,
+    validate_browser_channel,
+    validate_control_page_origin,
+)
 
 
 TransportFactory = Callable[[dict], BaseTransport]
 ResourceLister = Callable[[], list[str]]
 WebControlProbe = Callable[..., dict]
+BrowserCapture = Callable[..., BrowserPanelCapture]
 
 
 def parse_idn(raw: str) -> dict[str, str]:
@@ -115,6 +126,91 @@ def scope_webcontrol_status(
         web_port=web_port,
         timeout_ms=timeout_ms,
     )
+
+
+def scope_webcontrol_capture(
+    *,
+    host: str,
+    web_port: int = 80,
+    timeout_ms: int = 15_000,
+    settle_ms: int = 1500,
+    browser_channel: str = "chromium",
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    webcontrol_probe: WebControlProbe | None = None,
+    browser_capture: BrowserCapture | None = None,
+) -> dict:
+    if isinstance(settle_ms, bool) or not 0 <= settle_ms <= 30_000:
+        raise ValueError("settle_ms must be between 0 and 30000.")
+    validate_browser_channel(browser_channel)
+    discovery = scope_webcontrol_status(
+        host=host,
+        web_port=web_port,
+        timeout_ms=timeout_ms,
+        webcontrol_probe=webcontrol_probe,
+    )
+    control_page_url = discovery.get("control_page_url")
+    if not discovery.get("reachable"):
+        detail = discovery.get("error", "HTTP service did not respond")
+        raise RuntimeError(f"WebControl HTTP probe failed: {detail}")
+    if not discovery.get("webcontrol_detected") or not control_page_url:
+        raise RuntimeError(
+            "WebControl page evidence or control page URL was not found."
+        )
+    validate_control_page_origin(control_page_url, host, web_port)
+
+    capture = (browser_capture or capture_webcontrol_panel)(
+        url=control_page_url,
+        timeout_ms=timeout_ms,
+        settle_ms=settle_ms,
+        browser_channel=browser_channel,
+    )
+    validate_control_page_origin(capture.page_url, host, web_port)
+    if not capture.image.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError("Playwright WebControl capture did not return PNG data.")
+    if capture.width <= 0 or capture.height <= 0:
+        raise RuntimeError("Playwright WebControl capture has invalid dimensions.")
+    if capture.keyframes_observed < 1 or capture.decoded_packets < 1:
+        raise RuntimeError(
+            "Playwright WebControl capture did not observe a decoded keyframe."
+        )
+
+    files = write_webcontrol_capture_report(
+        Path(captures_dir),
+        capture.image,
+        host=host,
+        web_port=web_port,
+        control_page_url=capture.page_url,
+        selector=capture.selector,
+        width=capture.width,
+        height=capture.height,
+        browser_channel=capture.browser_channel,
+        decoded_packets=capture.decoded_packets,
+        keyframes_observed=capture.keyframes_observed,
+        capture_name=capture_name,
+    )
+    return {
+        "transport": "lan",
+        "host": host,
+        "web_port": web_port,
+        "page_url": capture.page_url,
+        "page_title": capture.page_title,
+        "panel": {
+            "selector": capture.selector,
+            "width": capture.width,
+            "height": capture.height,
+            "browser_channel": capture.browser_channel,
+            "decoded_packets": capture.decoded_packets,
+            "keyframes_observed": capture.keyframes_observed,
+        },
+        "files": files,
+        "discovery": discovery,
+        "read_only": True,
+        "note": (
+            "The browser opened the instrument-provided WebControl page and "
+            "captured its display canvas without sending pointer/touch input."
+        ),
+    }
 
 
 def scope_identify(

@@ -60,6 +60,16 @@ Install the MCP server extra when you want to run the MCP server:
 pip install -e ".[mcp]"
 ```
 
+For optional LAN WebControl panel capture, install Playwright and one browser:
+
+```powershell
+pip install -e ".[mcp,webcontrol]"
+playwright install chromium
+```
+
+Windows users may instead use an installed Microsoft Edge browser by passing
+`browser_channel="msedge"`.
+
 Run the no-hardware tests:
 
 ```powershell
@@ -120,6 +130,7 @@ The initial MCP tools are:
 
 - `scope_list`
 - `scope_webcontrol_status`
+- `scope_webcontrol_capture`
 - `scope_identify`
 - `scope_status`
 - `scope_configure_channel`
@@ -146,6 +157,12 @@ For LAN targets, `scope_webcontrol_status(host="<scope_ip>")` performs a
 read-only, bounded `HTTP GET /` probe of the oscilloscope-provided WebControl
 page. It reports HTTP reachability separately from RIGOL/WebControl page
 detection. It does not open control WebSockets or send pointer/touch input.
+
+`scope_webcontrol_capture(host="<scope_ip>")` opens the discovered
+`control.html` page in a headless browser, waits for a decoded H.264 keyframe,
+captures only the `1024 x 600` remote-panel canvas, and saves
+`remote_panel.png` plus `metadata.json`. It does not run autoset or change
+trigger/acquisition state; the image reflects the scope's current display.
 
 Typical workflow:
 
@@ -196,10 +213,12 @@ After LAN reachability is established, optionally call:
 
 ```text
 scope_webcontrol_status(host="<scope_ip>", web_port=80)
+scope_webcontrol_capture(host="<scope_ip>", web_port=80)
 ```
 
-This only discovers the instrument-provided HTTP interface. Browser video and
-remote input are separate, later WebControl milestones.
+The status tool only discovers the instrument-provided HTTP interface. The
+capture tool receives the browser video canvas but sends no pointer/touch
+input. Remote input remains a separate, later WebControl milestone.
 
 On Windows, unbound socket-connect results can be misleading when VPN, proxy,
 or tunnel adapters are active. Bind probes to the Ethernet source address or

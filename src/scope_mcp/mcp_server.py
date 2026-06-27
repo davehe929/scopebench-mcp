@@ -51,6 +51,28 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_webcontrol_capture(
+        host: str,
+        web_port: int = 80,
+        timeout_ms: int = 15_000,
+        settle_ms: int = 1500,
+        browser_channel: str = "chromium",
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+    ) -> dict:
+        """Capture the scope WebControl canvas without sending input."""
+
+        return tool_handlers.scope_webcontrol_capture(
+            host=host,
+            web_port=web_port,
+            timeout_ms=timeout_ms,
+            settle_ms=settle_ms,
+            browser_channel=browser_channel,
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+        )
+
+    @mcp.tool()
     def scope_identify(
         transport: str = "usb",
         resource: str | None = None,

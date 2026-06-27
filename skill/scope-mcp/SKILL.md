@@ -23,6 +23,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 
 - `scope_list`: list USB VISA resources or echo a configured LAN target.
 - `scope_webcontrol_status`: probe a configured LAN target's WebControl HTTP page without sending remote-panel input.
+- `scope_webcontrol_capture`: capture the decoded WebControl panel canvas to PNG without sending input or changing scope settings.
 - `scope_identify`: query and parse `*IDN?`.
 - `scope_status`: read common channel, timebase, trigger, acquisition, and waveform status.
 - `scope_configure_channel`: configure display, coupling, probe ratio, scale, and offset.
@@ -69,6 +70,13 @@ whether the scope-provided WebControl HTTP page is reachable. Treat
 `reachable` and `webcontrol_detected` as different claims. This W1 tool does
 not display the live browser panel and cannot click, touch, drag, or change
 scope state.
+
+Use `scope_webcontrol_capture` when browser-rendered remote-panel evidence is
+needed. The tool waits for WebControl video and a decoded H.264 keyframe, then
+saves `remote_panel.png` and `metadata.json`. A blank waveform area can be a
+valid reflection of the current trigger/acquisition state; configure the scope
+separately when a stable waveform is required rather than hiding autoset inside
+the capture operation.
 
 For first-time DHO804D LAN bring-up, prefer the known-good USB/VISA path:
 
@@ -169,3 +177,4 @@ When reporting results, include the fields that matter for the user's question:
 - Do not mark LAN support as verified from socket-connect results alone; confirm ARP/MAC reachability and real SCPI responses.
 - Do not change oscilloscope LAN settings without explicit human confirmation.
 - Do not claim WebControl input is available from a successful read-only HTTP probe.
+- Do not treat WebControl capture as permission to click, touch, drag, or change settings.

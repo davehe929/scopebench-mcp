@@ -134,6 +134,15 @@ This file records the current state of the `scope-mcp` implementation so future 
   - Fake HTTP and handler tests are complete.
   - DHO804D read-only hardware smoke passed on `192.168.42.3:80`: `200 OK`,
     title `RIGOL Web Control`, and a discovered `control.html` link.
+- LAN WebControl W2 implementation:
+  - `scope_webcontrol_capture` uses optional Playwright in a headless browser.
+  - Waits for `canvas#pic`, observes decoded H.264 NAL units, and requires an
+    IDR type before saving.
+  - Saves `remote_panel.png` and `metadata.json` with dimensions and video
+    readiness evidence.
+  - DHO804D hardware smoke passed at `1024 x 600`, including two consecutive
+    independent browser sessions.
+  - Sends no pointer/touch input and does not change scope settings.
 
 ## Verified Hardware
 
@@ -218,8 +227,8 @@ Working loop for each task:
 design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
 ```
 
-LAN WebControl W1 discovery and read-only HTTP probing is complete. Stop before
-W2 browser-based viewing or W3 input automation. SCPI remains the preferred
-machine-control interface.
+LAN WebControl W1 discovery and W2 browser-based read-only capture are complete.
+Stop before W3 input automation. SCPI remains the preferred machine-control
+interface.
 
 Before public release, ensure vendor manuals, generated captures, private planning, and commercial notes remain outside the public repository.

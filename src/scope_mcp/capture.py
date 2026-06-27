@@ -145,6 +145,61 @@ def write_screenshot_report(
     return files
 
 
+def write_webcontrol_capture_report(
+    root: Path,
+    image: bytes,
+    *,
+    host: str,
+    web_port: int,
+    control_page_url: str,
+    selector: str,
+    width: int,
+    height: int,
+    browser_channel: str,
+    decoded_packets: int,
+    keyframes_observed: int,
+    capture_name: str | None = None,
+) -> dict:
+    directory = root / (capture_name or default_webcontrol_capture_name(host))
+    directory.mkdir(parents=True, exist_ok=True)
+
+    metadata_path = directory / "metadata.json"
+    panel_path = directory / "remote_panel.png"
+    panel_path.write_bytes(image)
+
+    files = {
+        "directory": str(directory),
+        "metadata": str(metadata_path),
+        "remote_panel_image": str(panel_path),
+    }
+    metadata = {
+        "schema_version": 1,
+        "source": {
+            "host": host,
+            "web_port": web_port,
+            "control_page_url": control_page_url,
+        },
+        "remote_panel": {
+            "format": "png",
+            "method": "playwright_canvas",
+            "selector": selector,
+            "width": width,
+            "height": height,
+            "browser_channel": browser_channel,
+            "decoded_packets": decoded_packets,
+            "keyframes_observed": keyframes_observed,
+            "path": str(panel_path),
+        },
+        "read_only": True,
+        "files": files,
+    }
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return files
+
+
 def default_capture_name(waveform: Waveform) -> str:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     resource = re.sub(r"[^A-Za-z0-9]+", "_", waveform.resource).strip("_").lower()
@@ -157,6 +212,12 @@ def default_screenshot_name(resource: str = "") -> str:
     resource = re.sub(r"[^A-Za-z0-9]+", "_", resource).strip("_").lower()
     resource_part = resource[:32] if resource else "scope"
     return f"{timestamp}_{resource_part}_screen"
+
+
+def default_webcontrol_capture_name(host: str) -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    host_part = re.sub(r"[^A-Za-z0-9]+", "_", host).strip("_").lower()
+    return f"{timestamp}_{host_part or 'scope'}_webcontrol"
 
 
 def render_waveform_preview_png(

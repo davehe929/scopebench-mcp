@@ -225,7 +225,9 @@ Execution split:
 2. W2 browser-based remote-panel viewing and capture.
 3. W3 carefully gated click, touch, and gesture automation with evidence.
 
-Current status: W1 fake/no-hardware tests, implementation, documentation, and
-DHO804D read-only LAN smoke validation are complete. W2 and W3 have not started.
+Current status: W1 and W2 fake/no-hardware tests, implementation,
+documentation, and DHO804D read-only LAN smoke validation are complete. W2
+captures the browser-rendered `1024 x 600` panel only after observing a decoded
+H.264 keyframe. W3 has not started.
 
 
