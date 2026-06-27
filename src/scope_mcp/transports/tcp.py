@@ -109,8 +109,11 @@ class TCPTransport(BaseTransport):
             payload_len = int(length_bytes.decode("ascii"))
             payload = self._read_exact(payload_len)
 
-            terminator = self._read_optional_terminator() if consume_terminator else b""
-            if terminator not in (b"", b"\n"):
+            # Raw TCP is a byte stream, so leave it aligned for the next SCPI
+            # transaction. This bounded socket read is safe here but must not
+            # be imposed on message-oriented transports such as USB/VISA.
+            terminator = self._read_optional_terminator()
+            if terminator not in (b"", b"\n", b"\r\n"):
                 return payload + terminator
             return payload
 
@@ -119,7 +122,11 @@ class TCPTransport(BaseTransport):
         previous_timeout = sock.gettimeout()
         try:
             sock.settimeout(self.terminator_timeout_s)
-            return sock.recv(1)
+            first = sock.recv(1)
+            if first != b"\r":
+                return first
+            second = sock.recv(1)
+            return first + second
         except socket.timeout:
             return b""
         finally:

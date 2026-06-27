@@ -48,7 +48,13 @@ Transport and driver operations must be serialized per physical instrument. A si
 
 SCPI transport success is not the same as instrument command success. Configuration sequences should check the instrument error queue with `:SYSTem:ERRor?` after command batches where practical. New sessions should clear stale status with `*CLS` only when doing so is safe for the operation and documented by the caller.
 
-IEEE 488.2 binary block reads should consume exactly the advertised payload length by default. Do not read an extra trailing terminator byte unless a caller explicitly requests it. Some instruments and transports do not provide a trailing newline after binary payloads, and an extra read can stall or destabilize the instrument-side USBTMC state.
+IEEE 488.2 binary block reads should return exactly the advertised payload.
+Never perform an extra USB/VISA read for a trailing terminator: DHO804D firmware
+`00.01.05` can stall or restart when the host reads past the declared payload.
+Raw TCP is stream-oriented, so `TCPTransport` may drain optional `LF`/`CRLF`
+framing with a bounded socket timeout before the next SCPI transaction. Keep
+this distinction inside the transport layer rather than passing terminator
+policy down from driver operations.
 
 ## Package Shape
 

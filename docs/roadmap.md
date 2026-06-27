@@ -192,7 +192,104 @@ Hardware validation:
 - One final USB/VISA smoke test on DHO804D.
 - LAN smoke test if LAN has been validated in Task 4.
 
-## Next Milestones
+## Versioned Feature Roadmap
+
+Prioritize features by embedded-debugging frequency, semantic value to an AI
+agent, documented DHO800 SCPI support, deterministic readback, and USB/LAN
+parity. Do not expose every front-panel feature merely because a SCPI command
+exists.
+
+### v0.2.0 - Multi-Channel Timing And Observation
+
+Goal: reliably observe and compare signals from the same physical event.
+
+- Validate the router topology where the PC uses Wi-Fi and the oscilloscope
+  uses wired Ethernet on the same trusted LAN.
+  - Keep SCPI and WebControl private to the LAN; do not expose ports `5555` or
+    `80` to WAN.
+  - Verify explicit-host SCPI, WebControl, screenshot, and single-capture paths
+    across Wi-Fi, including reboot/address persistence and binary blocks.
+  - Prefer a DHCP reservation or a deliberate static address outside the DHCP
+    pool. Do not add complex network auto-discovery.
+- Keep the completed bounded `scope_capture_single` workflow as the event
+  capture foundation.
+- Add synchronized multi-channel SINGLE capture: freeze one acquisition, then
+  read selected channels from that same stopped event.
+- Add multi-channel independent measurements and cross-channel edge delay and
+  phase measurements (`RR/RF/FR/FF Delay` and phase variants).
+- Add cursor measurement with explicit manual/track mode, source selection,
+  cursor positions, and structured `delta_x`, `inverse_delta_x`, and `delta_y`
+  readback.
+- Re-verify existing absolute positioning controls over USB and LAN:
+  `scope_configure_channel(offset_v=...)` for per-channel vertical position and
+  `scope_configure_timebase(offset_s=...)` for global horizontal position.
+  Do not add relative nudge commands.
+
+Current cursor status: fake/no-hardware tests, implementation, documentation,
+and DHO804D USB/VISA manual/track smoke are complete. Track readback includes a
+verified 0.5-second settle delay. LAN parity is deferred to Router LAN Smoke;
+the task commit remains.
+
+### v0.3.0 - Advanced Acquisition And Analog Triggering
+
+Goal: collect stronger analog evidence over time and from deep records.
+
+- Add bounded statistical measurement sessions with explicit start/read/reset
+  semantics for current, minimum, maximum, average, standard deviation, and
+  count. Avoid long blocking MCP calls by default.
+- Add pulse-width trigger configuration and compose it with bounded SINGLE
+  capture.
+- Extend the existing stopped RAW memory capture into intentional deep-memory
+  capture:
+  - query actual available record depth
+  - read in bounded chunks using waveform start/stop windows
+  - write incrementally to disk and never return large arrays through MCP
+  - enforce explicit point, timeout, and disk-use limits
+  - generate small downsampled previews and complete metadata
+  - verify USB/LAN parity before increasing public limits
+
+Deep memory belongs here rather than in the protocol milestone because it is a
+transport and evidence foundation that later bus analysis can reuse.
+
+### v0.4.0 - Digital Bus Decode
+
+Goal: return concise structured protocol evidence instead of relying only on a
+screen image.
+
+- Configure RS232/UART, I2C, and SPI decode using documented `:BUS<n>:*`
+  commands.
+- Read `:BUS<n>:DATA?` event-table binary blocks.
+- Save decoded event tables as CSV/JSON evidence and return concise frame
+  summaries.
+- Include relevant scope screen evidence without making visual parsing the
+  source of truth.
+- Keep protocol triggering out of this release so decode and evidence formats
+  stabilize first.
+
+### v0.4.1 - Complex Event Capture
+
+Goal: wait for and collect specific protocol or timing faults.
+
+- Add CAN decode and evidence.
+- Add protocol-specific RS232/UART, I2C, SPI, and CAN trigger configuration.
+- Compose protocol triggers with `scope_capture_single`.
+- Add setup/hold, delay, and Nth-edge advanced triggers as separate validated
+  schemas rather than one generic advanced-trigger tool.
+- Add bounded multi-event capture with an evidence index and batch summary.
+
+### v0.5.0 And Later
+
+- Add host-side structured configuration profiles with diff, confirmation, and
+  safe restore. Do not expose raw `*SAV`/`*RCL` register slots as the public
+  abstraction.
+- Prefer host-side FFT and waveform math for reproducibility; consider native
+  DHO math/FFT only as optional display evidence.
+- Defer Zoom/delayed-sweep control unless a concrete workflow cannot be served
+  by deep-memory data and host-side previews. DHO800 uses
+  `:TIMebase:DELay:*`, not `:TIMebase:MODE WINDow`.
+- Do not add a general raw-SCPI MCP tool or relative movement commands.
+
+## Completed Milestones
 
 ### USB And LAN MVP Checkpoint
 

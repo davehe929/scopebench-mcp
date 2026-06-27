@@ -4,7 +4,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 ## Current Branch
 
-- Working branch: `codex/single-shot-capture`
+- Working branch: `codex/cursor-measurements`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
 
 ## Implemented
@@ -31,6 +31,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_trigger`
   - `scope_configure_acquisition`
   - `scope_measure`
+  - `scope_cursor_measure`
   - `scope_configure_lan_static`
   - `scope_autoscale`
   - `scope_control`
@@ -119,6 +120,22 @@ This file records the current state of the `scope-mcp` implementation so future 
   - LAN smoke exposed and fixed a consecutive binary-block boundary issue:
     screen waveform and screenshot reads now consume optional terminators, and
     TCP binary-block parsing tolerates leading CR/LF.
+- `scope_cursor_measure` local implementation on `codex/cursor-measurements`:
+  - Versioned v0.2.0 through v0.5.0+ priorities and Router LAN Smoke are now
+    recorded in `docs/roadmap.md`.
+  - Fake driver/handler tests cover manual time, manual amplitude, track
+    dual-source readback, and validation-before-I/O.
+  - Driver, pure-Python handler, MCP registration, README, tool design, and
+    skill guidance are implemented locally.
+  - Track calculations update asynchronously; bounded `settle_s` defaults to
+    0.5 seconds before value/delta readback.
+  - Two Python environments pass all 106 no-hardware tests; compile, dependency,
+    MCP registration, and diff checks pass with 19 registered tools.
+  - USB/VISA hardware smoke passed manual time, manual amplitude, and CH1/CH2
+    track modes. Cleanup restored cursor OFF and CH2 disabled.
+  - A screenshot attempted during smoke exposed a USB extra-read regression.
+    The transport fix is locally tested and hardware revalidated; see
+    `docs/compatibility_matrix.md`. LAN cursor parity awaits Router LAN Smoke.
 - `scope_configure_lan_static` local implementation:
   - Requires explicit `confirm_network_change=True` before changing network
     settings.
@@ -210,13 +227,23 @@ Rationale:
 
 - `:DISPlay:DATA? PNG` is a stateless display read and does not change the user's save-image format setting.
 - `SAVE:IMAGe` works on the tested DHO804D but may affect later front-panel save behavior, so it is a compatibility fallback.
-- Binary block readers must consume exactly the advertised payload length by default. Do not read an extra trailing byte unless explicitly requested.
+- Binary block readers must return exactly the advertised payload. USB/VISA
+  must never read an extra terminator byte; raw TCP drains optional socket
+  framing inside `TCPTransport`.
 
 ## Known Issue
 
-Earlier host-side code attempted to read one extra byte after screenshot PNG payloads. On DHO804D firmware `00.01.05`, that extra USB/VISA read could cause the instrument-side `RIGOL_SCOPE` application to crash/restart.
+Earlier host-side code attempted to read one extra byte after screenshot PNG
+payloads. On DHO804D firmware `00.01.05`, that extra USB/VISA read could cause
+the instrument-side `RIGOL_SCOPE` application to hang or restart. The issue
+recurred on 2026-06-28 when a LAN terminator fix incorrectly made driver calls
+request terminator consumption over every transport.
 
-Current code fixes the host-side issue by reading exactly the advertised IEEE 488.2 payload length by default.
+Current local code restores the transport boundary: driver operations request
+exact payloads, VisaTransport never reads an extra terminator byte, and
+TCPTransport drains optional socket `LF`/`CRLF` framing internally. Local
+regression tests cover both sides; hardware revalidation is pending a user-
+confirmed scope reboot.
 
 ## Next Work
 
@@ -238,6 +265,9 @@ Current local status:
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - `scope_capture_single` fake/no-hardware tests, implementation, documentation, and USB/LAN hardware smoke tests: complete.
+- `scope_cursor_measure` fake/no-hardware tests, implementation, documentation,
+  and USB/VISA manual/track hardware smoke: complete. LAN parity is deferred to
+  Router LAN Smoke.
 - Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
 - Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`; WebControl W1 and W2 committed as `f8a3ab4` and `fe65d46`.
 

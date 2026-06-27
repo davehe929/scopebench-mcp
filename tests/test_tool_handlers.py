@@ -22,6 +22,7 @@ from scope_mcp.tool_handlers import (
     scope_configure_timebase,
     scope_configure_trigger,
     scope_control,
+    scope_cursor_measure,
     scope_identify,
     scope_list,
     scope_measure,
@@ -67,6 +68,15 @@ def make_responses() -> dict[str, str]:
         ":MEASure:ITEM? VRMS,CHANnel1": "7.070000E-01",
         ":MEASure:ITEM? PDUTy,CHANnel1": "5.000000E+01",
         ":MEASure:ITEM? RTIMe,CHANnel1": "9.900000E+37",
+        ":CURSor:MODE?": "MAN",
+        ":CURSor:MANual:TYPE?": "TIME",
+        ":CURSor:MANual:SOURce?": "CHAN1",
+        ":CURSor:MANual:CAX?": "-5.000000E-4",
+        ":CURSor:MANual:CBX?": "5.000000E-4",
+        ":CURSor:MANual:AXValue?": "-5.000000E-4",
+        ":CURSor:MANual:BXValue?": "5.000000E-4",
+        ":CURSor:MANual:XDELta?": "1.000000E-3",
+        ":CURSor:MANual:IXDelta?": "1.000000E+3",
     }
 
 
@@ -288,6 +298,41 @@ class ToolHandlerTests(unittest.TestCase):
                 ":MEASure:ITEM? VPP,CHANnel1",
             ],
         )
+
+    def test_scope_cursor_measure_returns_structured_readback(self) -> None:
+        transport = FakeTransport(make_responses())
+        result = scope_cursor_measure(
+            mode="manual",
+            axis="time",
+            source_channel=1,
+            cursor_a=-0.0005,
+            cursor_b=0.0005,
+            settle_s=0,
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["cursor"]["mode"], "manual")
+        self.assertEqual(result["cursor"]["delta_x"]["value"], 0.001)
+        self.assertEqual(result["requested"]["cursor_a"], -0.0005)
+        self.assertNotIn("raw_values", result)
+
+    def test_scope_cursor_measure_validates_before_transport_open(self) -> None:
+        opened = []
+
+        def factory(target: dict) -> FakeTransport:
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        with self.assertRaisesRegex(ValueError, "finite"):
+            scope_cursor_measure(
+                cursor_a=float("inf"),
+                settle_s=0,
+                transport_factory=factory,
+            )
+
+        self.assertEqual(opened, [])
 
     def test_scope_configure_lan_static_requires_confirmation(self) -> None:
         with self.assertRaisesRegex(ValueError, "confirm_network_change"):

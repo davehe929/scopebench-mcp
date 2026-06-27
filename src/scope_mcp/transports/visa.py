@@ -269,9 +269,7 @@ class VisaTransport(BaseTransport):
                 chunks.append(chunk)
                 received += len(chunk)
 
-            if consume_terminator:
-                try:
-                    self._read_with_status(1)
-                except VisaError:
-                    pass
+            # Keep VISA reads exact even when a caller requests terminator
+            # consumption. On DHO804D firmware 00.01.05, reading one byte past
+            # the declared payload can hang or restart the scope application.
             return b"".join(chunks)

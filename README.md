@@ -139,6 +139,7 @@ The initial MCP tools are:
 - `scope_configure_trigger`
 - `scope_configure_acquisition`
 - `scope_measure`
+- `scope_cursor_measure`
 - `scope_configure_lan_static`
 - `scope_autoscale`
 - `scope_control`
@@ -182,12 +183,13 @@ Typical workflow:
 5. `scope_configure_timebase(scale_s_per_div=0.001, serial="...")`
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channel=1, measurements=["frequency", "vpp", "rms"], serial="...")` for concise instrument-side values.
-8. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-9. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
-10. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence.
-11. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-12. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-13. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+8. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
+9. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
+10. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
+11. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence.
+12. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+13. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+14. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 `scope_capture_single` leaves the instrument stopped after a successful event by
@@ -295,5 +297,3 @@ The current project intent, planning, verified assets, and future direction are 
 - `docs/idea_bank.md` for early ideas that are not yet roadmap commitments.
 - `docs/mcp_tool_design.md` for the MCP tool draft.
 - `docs/open_source_release_strategy.md` for the private-development/public-release policy and Apache-2.0 decision.
-
-

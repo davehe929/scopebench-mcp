@@ -114,6 +114,22 @@ python -c "from scope_mcp.tool_handlers import scope_control; print(scope_contro
 The `run` result should read back a non-STOP trigger state such as `TD`, `RUN`,
 or `AUTO`; the `stop` result should read back `trigger_status: STOP`.
 
+MCP handler cursor smoke tests:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='time', source_channel=1, cursor_a=-0.001, cursor_b=0.001, settle_s=0.5, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='amplitude', source_channel=1, cursor_a=0.05, cursor_b=0.25, settle_s=0.5, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='track', axis='time', source_channel=1, source_channel_b=2, cursor_a=-0.0004, cursor_b=0.0004, settle_s=0.5, serial='DHO8N282100201'))"
+```
+
+Choose positions inside the current visible time and voltage ranges. Record the
+original cursor mode and source-channel display state first, because track mode
+can automatically enable a disabled source. Restore those states after the
+test. Keep `settle_s=0.5` on DHO804D unless hardware evidence supports less;
+immediate track value/delta queries can return the previous placement even when
+the position settings already read back correctly.
+
 MCP handler single-trigger capture smoke test:
 
 ```powershell
@@ -143,6 +159,13 @@ Expected memory capture files:
 - `captures\hardware_smoke_usb_memory_ch1\preview.png`
 
 Standalone screenshot smoke test:
+
+On DHO804D firmware `00.01.05`, the USB/VISA binary reader must stop at the
+declared PNG payload length. Do not add a terminator read after the block. A
+2026-06-28 regression that issued one extra `viRead(1)` caused the scope
+application to hang during this smoke test. After the transport fix and scope
+reboot, the same `display_png` smoke completed in 3.7 seconds, produced a valid
+`1024 x 600` PNG, and was followed by successful `*IDN?` and status queries.
 
 ```powershell
 $env:PYTHONPATH='src'

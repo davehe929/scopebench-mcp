@@ -203,7 +203,13 @@ The image is useful for both humans and AI agents. It gives a compact visual sum
 
 For DHO800, default to direct screen capture through `:DISPlay:DATA? PNG` because it is a stateless read of the current display and preserves the full scope UI, including graticule, channel markers, trigger level, measurements, and menus. Fall back to `:DISPlay:DATA?`, then `:SAVE:IMAGe:FORMat PNG` plus `:SAVE:IMAGe:DATA?` when needed. The `SAVE:IMAGe` path is not the default because changing the save-image format can affect later front-panel save behavior.
 
-Transport implementations must read exactly the advertised IEEE 488.2 binary block payload length for screenshot data. Do not perform an extra terminator read unless explicitly requested by the caller.
+Transport implementations must return exactly the advertised IEEE 488.2 binary
+block payload length for screenshot data. USB/VISA must not perform an extra
+terminator read: DHO804D firmware `00.01.05` can hang or restart when the host
+issues a `viRead(1)` after the declared payload. Raw TCP may consume optional
+`LF`/`CRLF` framing inside `TCPTransport` so the next SCPI transaction remains
+aligned; that socket behavior must not leak into the transport-independent
+driver.
 
 ### `scope_acquire_memory`
 
@@ -227,10 +233,10 @@ For DHO800, memory capture uses `:WAVeform:MODE RAW`, `:WAVeform:FORMat BYTE`,
 be performed while the oscilloscope is stopped.
 
 When a tool checks `:SYSTem:ERRor?` immediately after a RAW binary block read,
-the binary block reader should consume an optional trailing terminator first.
-The verified DHO804D LAN TCP path can leave a newline after `:WAVeform:DATA?`;
-if not consumed, the next text query may see an empty line before the real SCPI
-response.
+the transport must already be aligned for the next transaction. The verified
+DHO804D LAN TCP path can leave a newline after `:WAVeform:DATA?`, so
+`TCPTransport` consumes optional socket framing after every definite block.
+`VisaTransport` deliberately does not read past the payload.
 
 Future versions may add chunk progress reporting and larger multi-chunk memory
 captures once timeout and UX behavior are validated.
@@ -280,6 +286,44 @@ the front-panel measurement table. It queries instrument-side measurement values
 directly and returns raw values, parsed numeric values, units, SCPI item names,
 and a `valid` flag. Sentinel values such as `9.9E37` indicate invalid or
 unavailable measurements and should be returned as `valid: false`, not hidden.
+
+### `scope_cursor_measure`
+
+Configure manual or track cursors and return structured cursor values and
+deltas.
+
+Inputs:
+
+- mode: `manual` or `track`
+- axis: `time`/`x` or `amplitude`/`y`
+- source_channel: CH1 through CH4; manual source or track cursor A source
+- source_channel_b: optional track cursor B source, defaulting to cursor A's
+  source; rejected in manual mode
+- cursor_a and cursor_b: optional absolute positions; seconds for time-axis
+  cursors and volts for amplitude-axis cursors
+- settle_s: delay before readback, default `0.5` seconds and bounded to `0..5`;
+  track cursor values can otherwise reflect the previous display update
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`,
+  `timeout_ms`
+
+The tool sets and reads back documented `:CURSor:MANual:*` or
+`:CURSor:TRACk:*` fields. Omitting one or both positions preserves those cursor
+positions while still applying the requested mode, axis, and sources. Manual
+time mode returns A/B X values, `delta_x`, and `inverse_delta_x`; manual
+amplitude mode returns A/B Y values and `delta_y`. Track mode returns X and Y
+values for both cursor sources plus all three deltas. Every numeric item uses
+the common `{value, unit, raw, valid}` shape.
+
+Track calculations update asynchronously on the tested DHO804D. Position
+settings may read back immediately while `AXValue`, `BXValue`, and deltas still
+refer to the previous cursor placement. The default settle delay is therefore
+part of the tool contract, not cosmetic UI waiting.
+
+This operation changes display cursor state. DHO800 track-source selection can
+automatically enable a source channel that was off, so the response and skill
+must disclose that side effect. Configuration writes clear stale status, check
+the SCPI error queue, and use readback rather than assuming requested positions
+were accepted.
 
 ### `scope_configure_lan_static`
 

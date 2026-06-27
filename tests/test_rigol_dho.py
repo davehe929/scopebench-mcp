@@ -12,6 +12,7 @@ from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
     configure_acquisition,
     configure_channel,
+    configure_cursor_measurement,
     configure_lan_static,
     configure_timebase,
     configure_trigger,
@@ -101,7 +102,7 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(waveform.vpp_v, 0.30000000000000004)
         self.assertIn(":WAVeform:DATA?", transport.commands)
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
-        self.assertEqual(transport.binary_reads, [True])
+        self.assertEqual(transport.binary_reads, [False])
 
     def test_read_memory_waveform_requires_stop_state_by_default(self) -> None:
         transport = FakeTransport({":TRIGger:STATus?": "RUN"})
@@ -144,7 +145,7 @@ class RigolDhoDriverTests(unittest.TestCase):
                 ":SYSTem:ERRor?",
             ],
         )
-        self.assertEqual(transport.binary_reads, [True])
+        self.assertEqual(transport.binary_reads, [False])
 
     def test_configure_channel_writes_commands_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
@@ -375,6 +376,135 @@ class RigolDhoDriverTests(unittest.TestCase):
                 measurements=["not_a_measurement"],
             )
 
+    def test_configure_manual_time_cursors_and_read_back(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":CURSor:MODE?": "MAN",
+                ":CURSor:MANual:TYPE?": "TIME",
+                ":CURSor:MANual:SOURce?": "CHAN1",
+                ":CURSor:MANual:CAX?": "-5.000000E-4",
+                ":CURSor:MANual:CBX?": "5.000000E-4",
+                ":CURSor:MANual:AXValue?": "-5.000000E-4",
+                ":CURSor:MANual:BXValue?": "5.000000E-4",
+                ":CURSor:MANual:XDELta?": "1.000000E-3",
+                ":CURSor:MANual:IXDelta?": "1.000000E+3",
+            }
+        )
+
+        result = configure_cursor_measurement(
+            transport,
+            mode="manual",
+            axis="time",
+            source_channel=1,
+            cursor_a=-0.0005,
+            cursor_b=0.0005,
+            settle_s=0,
+        )
+
+        self.assertEqual(result["mode"], "manual")
+        self.assertEqual(result["axis"], "time")
+        self.assertEqual(result["source_a"], "CHAN1")
+        self.assertEqual(result["position_a"]["unit"], "s")
+        self.assertEqual(result["delta_x"]["value"], 0.001)
+        self.assertEqual(result["inverse_delta_x"]["value"], 1000.0)
+        self.assertEqual(
+            transport.commands[:7],
+            [
+                "*CLS",
+                ":CURSor:MODE MANual",
+                ":CURSor:MANual:TYPE TIME",
+                ":CURSor:MANual:SOURce CHANnel1",
+                ":CURSor:MANual:CAX -0.0005",
+                ":CURSor:MANual:CBX 0.0005",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_configure_manual_amplitude_cursors_and_read_back(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":CURSor:MODE?": "MAN",
+                ":CURSor:MANual:TYPE?": "AMPL",
+                ":CURSor:MANual:SOURce?": "CHAN2",
+                ":CURSor:MANual:CAY?": "-1.000000E-1",
+                ":CURSor:MANual:CBY?": "2.000000E-1",
+                ":CURSor:MANual:AYValue?": "-1.000000E-1",
+                ":CURSor:MANual:BYValue?": "2.000000E-1",
+                ":CURSor:MANual:YDELta?": "3.000000E-1",
+            }
+        )
+
+        result = configure_cursor_measurement(
+            transport,
+            mode="manual",
+            axis="amplitude",
+            source_channel=2,
+            cursor_a=-0.1,
+            cursor_b=0.2,
+            settle_s=0,
+        )
+
+        self.assertEqual(result["axis"], "amplitude")
+        self.assertEqual(result["source_a"], "CHAN2")
+        self.assertEqual(result["position_b"]["unit"], "V")
+        self.assertEqual(result["delta_y"]["value"], 0.3)
+        self.assertNotIn("delta_x", result)
+
+    def test_configure_track_cursors_returns_both_coordinates(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":CURSor:MODE?": "TRAC",
+                ":CURSor:TRACk:MODE?": "X",
+                ":CURSor:TRACk:SOURce1?": "CHAN1",
+                ":CURSor:TRACk:SOURce2?": "CHAN2",
+                ":CURSor:TRACk:CAX?": "-2.000000E-4",
+                ":CURSor:TRACk:CBX?": "3.000000E-4",
+                ":CURSor:TRACk:AXValue?": "-2.000000E-4",
+                ":CURSor:TRACk:AYValue?": "1.000000E-1",
+                ":CURSor:TRACk:BXValue?": "3.000000E-4",
+                ":CURSor:TRACk:BYValue?": "2.500000E-1",
+                ":CURSor:TRACk:XDELta?": "5.000000E-4",
+                ":CURSor:TRACk:IXDelta?": "2.000000E+3",
+                ":CURSor:TRACk:YDELta?": "1.500000E-1",
+            }
+        )
+
+        sleeps: list[float] = []
+        result = configure_cursor_measurement(
+            transport,
+            mode="track",
+            axis="time",
+            source_channel=1,
+            source_channel_b=2,
+            cursor_a=-0.0002,
+            cursor_b=0.0003,
+            settle_s=0.5,
+            sleep=sleeps.append,
+        )
+
+        self.assertEqual(result["mode"], "track")
+        self.assertEqual(result["source_a"], "CHAN1")
+        self.assertEqual(result["source_b"], "CHAN2")
+        self.assertEqual(result["cursor_a"]["y"]["value"], 0.1)
+        self.assertEqual(result["delta_x"]["value"], 0.0005)
+        self.assertEqual(result["delta_y"]["value"], 0.15)
+        self.assertEqual(sleeps, [0.5])
+
+    def test_configure_cursor_rejects_invalid_inputs_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "mode"):
+            configure_cursor_measurement(transport, mode="xy")
+        with self.assertRaisesRegex(ValueError, "axis"):
+            configure_cursor_measurement(transport, axis="diagonal")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            configure_cursor_measurement(transport, cursor_a=float("nan"))
+        with self.assertRaisesRegex(ValueError, "settle_s"):
+            configure_cursor_measurement(transport, settle_s=-0.1)
+        self.assertEqual(transport.commands, [])
+
     def test_configure_lan_static_applies_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
         configure_lan_static(
@@ -433,7 +563,7 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(image, b"\x89PNG\r\n\x1a\nfake")
         self.assertEqual(method, "display_png")
         self.assertEqual(transport.commands, [":DISPlay:DATA? PNG", "<BINARY_BLOCK>"])
-        self.assertEqual(transport.binary_reads, [True])
+        self.assertEqual(transport.binary_reads, [False])
 
     def test_capture_screen_image_falls_back_after_failure(self) -> None:
         transport = FailingBinaryTransport()

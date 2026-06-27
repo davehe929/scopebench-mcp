@@ -295,6 +295,40 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_cursor_measure(
+        mode: str = "manual",
+        axis: str = "time",
+        source_channel: int = 1,
+        source_channel_b: int | None = None,
+        cursor_a: float | None = None,
+        cursor_b: float | None = None,
+        settle_s: float = 0.5,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure manual or track cursors and return structured deltas."""
+
+        return tool_handlers.scope_cursor_measure(
+            mode=mode,
+            axis=axis,
+            source_channel=source_channel,
+            source_channel_b=source_channel_b,
+            cursor_a=cursor_a,
+            cursor_b=cursor_b,
+            settle_s=settle_s,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_configure_lan_static(
         ip_address: str,
         subnet_mask: str = "255.255.255.0",

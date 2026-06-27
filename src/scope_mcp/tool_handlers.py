@@ -20,6 +20,7 @@ from scope_mcp.drivers.rigol_dho import (
     capture_screen_image,
     configure_acquisition,
     configure_channel,
+    configure_cursor_measurement,
     configure_lan_static,
     configure_timebase,
     configure_trigger,
@@ -31,6 +32,7 @@ from scope_mcp.drivers.rigol_dho import (
     read_screen_waveform,
     read_status,
     validate_single_wait_options,
+    validate_cursor_options,
 )
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
@@ -641,6 +643,77 @@ def scope_measure(
         "resource": resolved_resource,
         "channel": channel,
         "measurements": values,
+    }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
+def scope_cursor_measure(
+    *,
+    mode: str = "manual",
+    axis: str = "time",
+    source_channel: int = 1,
+    source_channel_b: int | None = None,
+    cursor_a: float | None = None,
+    cursor_b: float | None = None,
+    settle_s: float = 0.5,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    validate_cursor_options(
+        mode=mode,
+        axis=axis,
+        source_channel=source_channel,
+        source_channel_b=source_channel_b,
+        cursor_a=cursor_a,
+        cursor_b=cursor_b,
+        settle_s=settle_s,
+    )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        cursor = configure_cursor_measurement(
+            scope,
+            mode=mode,
+            axis=axis,
+            source_channel=source_channel,
+            source_channel_b=source_channel_b,
+            cursor_a=cursor_a,
+            cursor_b=cursor_b,
+            settle_s=settle_s,
+        )
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "requested": {
+            "mode": mode,
+            "axis": axis,
+            "source_channel": source_channel,
+            "source_channel_b": source_channel_b,
+            "cursor_a": cursor_a,
+            "cursor_b": cursor_b,
+            "settle_s": settle_s,
+        },
+        "cursor": cursor,
+        "note": (
+            "Cursor configuration changes the oscilloscope display. In track "
+            "mode, selecting a source can automatically enable that channel."
+        ),
     }
     if instrument is not None:
         result["instrument"] = instrument

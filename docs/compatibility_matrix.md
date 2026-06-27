@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture, manual/track cursor measurement, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Single-trigger waveform plus screenshot evidence is verified. Port `5025` refused connections on the tested unit. |
 | RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
@@ -17,6 +17,53 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 ```
 
 ## Validation Log
+
+### 2026-06-28 - USB Screenshot Terminator Regression
+
+During cursor hardware validation, manual CH1 time cursor commands completed
+successfully with `-1 ms`, `+1 ms`, `delta_x=2 ms`, and
+`inverse_delta_x=500 Hz`. A subsequent standalone USB screenshot timed out and
+the instrument application became unresponsive.
+
+The failure was traced to a transport regression from the earlier LAN
+binary-block fix: screenshot, screen-waveform, and memory callers requested
+`read_binary_block(consume_terminator=True)`, causing `VisaTransport` to issue
+one extra `viRead(1)` after the declared payload. That is unsafe on the tested
+DHO804D firmware and was unrelated to the successful cursor SCPI commands.
+
+The corrected boundary is:
+
+- driver operations request exact binary payloads without terminator reads
+- `VisaTransport` never reads past the declared payload, even if a caller asks
+  to consume a terminator
+- `TCPTransport` drains optional `LF`/`CRLF` inside its own bounded socket logic
+- regression tests verify a TCP query remains aligned after a block and VISA
+  performs no extra read
+
+After rebooting the scope, the corrected `display_png` path completed in 3.7
+seconds, produced a valid `1024 x 600` track-cursor screenshot, and left the
+instrument responsive to `*IDN?`, cursor, and trigger-status queries.
+
+### 2026-06-28 - DHO804D USB Cursor Measurement Smoke Test
+
+Validated `scope_cursor_measure` over USB/VISA:
+
+- manual time, CH1: A/B `-1 ms` and `+1 ms`, `delta_x=2 ms`,
+  `inverse_delta_x=500 Hz`
+- manual amplitude, CH1: A/B `50 mV` and `250 mV`, `delta_y=200 mV`
+- track time, CH1/CH2: positions `-400 us` and `+400 us`, final
+  `delta_x=800 us`, `inverse_delta_x=1.25 kHz`
+
+The first track call queried calculations immediately after writing positions
+and received the previous `AXValue`, `BXValue`, and deltas. A valid screenshot
+and later pure queries showed the final values. The tool now waits for bounded
+`settle_s` (default 0.5 seconds) before readback; the repeated hardware call
+returned the final values on its first response.
+
+Track source selection automatically enabled CH2 as documented. Test cleanup
+restored cursor mode `OFF` and CH2 display `0`. Final `*IDN?` returned the
+expected DHO804D identity, trigger status was `TD`, and both error-queue checks
+were empty. LAN cursor parity remains scheduled for Router LAN Smoke.
 
 ### 2026-06-27 - DHO804D USB/LAN Single-Trigger Capture Smoke Test
 
@@ -38,9 +85,10 @@ measured approximately `0.3021 Vpp` on the same CH1 square wave.
 
 The first LAN run exposed a stream-boundary bug: the preceding screen-waveform
 block left its newline in the TCP stream, so screenshot parsing began with
-`\n#` and later SCPI reads received image bytes. Binary waveform and screenshot
-callers now consume optional block terminators, TCP parsing tolerates leading
-CR/LF, and the repeated LAN run completed with clean RUN readback.
+`\n#` and later SCPI reads received image bytes. `TCPTransport` now drains its
+optional socket terminator and tolerates leading CR/LF; driver calls remain
+transport-independent and request exact payloads. The repeated LAN run
+completed with clean RUN readback.
 
 ### 2026-06-27 - DHO804D LAN WebControl W1 Smoke Test
 
@@ -435,9 +483,10 @@ Implementation note:
 
 - The first LAN RAW memory attempt exposed a TCP binary-block terminator issue:
   after `:WAVeform:DATA?`, the DHO804D can leave a trailing newline before the
-  next text query. `read_memory_waveform` now calls
-  `read_binary_block(consume_terminator=True)` before checking
-  `:SYSTem:ERRor?`. The retry passed, and the scope was restored to RUN.
+  next text query. `TCPTransport` now drains optional socket framing after the
+  exact payload before `read_memory_waveform` checks `:SYSTem:ERRor?`. The
+  retry passed, and the scope was restored to RUN. USB/VISA must not perform
+  the corresponding extra read.
 
 ### 2026-06-26 - DHO804D USB/VISA MCP Measurement Smoke Test
 

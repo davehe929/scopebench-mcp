@@ -32,6 +32,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements without changing settings.
+- `scope_cursor_measure`: set or inspect manual/track cursors and return structured time/voltage deltas.
 - `scope_configure_lan_static`: configure static LAN settings, send `:LAN:APPLy`, and return LAN readback status.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_control`: run, stop, or single-shot acquisition, then wait briefly and read back status.
@@ -112,15 +113,28 @@ or verify the neighbor table before trusting a LAN result.
    - set edge trigger source, slope, and level deliberately
 5. Read back status after configuration.
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
-7. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
-8. Use `scope_control` when acquisition state needs to be explicit before another operation.
-9. Use `scope_capture_single` when one triggered event and its evidence are needed. Choose a bounded timeout and decide explicitly whether acquisition should resume.
-10. Use `scope_screenshot` when the user only needs to inspect the current screen.
-11. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-12. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-13. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+7. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
+8. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
+9. Use `scope_control` when acquisition state needs to be explicit before another operation.
+10. Use `scope_capture_single` when one triggered event and its evidence are needed. Choose a bounded timeout and decide explicitly whether acquisition should resume.
+11. Use `scope_screenshot` when the user only needs to inspect the current screen.
+12. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+13. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+14. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
+
+Use `scope_cursor_measure` for visible, explicit markers on irregular features:
+
+- `axis="time"` positions are absolute seconds and return `delta_x` plus
+  `inverse_delta_x`
+- `axis="amplitude"` positions are absolute volts and return `delta_y`
+- track mode can compare two channel sources and returns both X and Y values
+- omitted positions keep the existing A/B location, but mode/source changes
+  still affect the display
+- keep the default `settle_s=0.5` unless hardware evidence supports a shorter
+  delay; track deltas can otherwise be stale even when position queries are new
+- selecting a track source can automatically enable a channel on DHO800
 
 Use `scope_capture_single` for a one-event workflow:
 

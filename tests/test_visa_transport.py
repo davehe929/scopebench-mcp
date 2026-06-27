@@ -72,20 +72,19 @@ class VisaTransportTests(unittest.TestCase):
         self.assertEqual(transport.read_binary_block(), b"abcd")
         self.assertEqual(transport.read_sizes, [2, 1, 4])
 
-    def test_read_binary_block_can_consume_terminator_when_requested(self) -> None:
+    def test_read_binary_block_never_extra_reads_for_a_terminator(self) -> None:
         transport = FakeVisaTransport(
             [
                 (b"#1", 0),
                 (b"4", 0),
                 (b"abcd", 0),
-                (b"\n", 0),
             ]
         )
         self.assertEqual(
             transport.read_binary_block(consume_terminator=True),
             b"abcd",
         )
-        self.assertEqual(transport.read_sizes, [2, 1, 4, 1])
+        self.assertEqual(transport.read_sizes, [2, 1, 4])
 
 
 if __name__ == "__main__":

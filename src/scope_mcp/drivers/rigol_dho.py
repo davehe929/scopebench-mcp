@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import math
 import statistics
 import time
 from typing import Callable
@@ -358,6 +359,228 @@ def read_measurements(
     return results
 
 
+def validate_cursor_options(
+    *,
+    mode: str,
+    axis: str,
+    source_channel: int,
+    source_channel_b: int | None,
+    cursor_a: float | None,
+    cursor_b: float | None,
+    settle_s: float,
+) -> tuple[str, str, int, int | None]:
+    try:
+        normalized_mode = _normalize_choice(mode, _CURSOR_MODES)
+    except ValueError as exc:
+        raise ValueError("mode must be one of: manual, track.") from exc
+    try:
+        normalized_axis = _normalize_choice(axis, _CURSOR_AXES)
+    except ValueError as exc:
+        raise ValueError("axis must be one of: time, x, amplitude, y.") from exc
+    source_channel = _validate_analog_channel(source_channel, "source_channel")
+    if source_channel_b is not None:
+        source_channel_b = _validate_analog_channel(
+            source_channel_b,
+            "source_channel_b",
+        )
+    if normalized_mode == "manual" and source_channel_b is not None:
+        raise ValueError("source_channel_b is only valid in track mode.")
+    if normalized_mode == "track" and source_channel_b is None:
+        source_channel_b = source_channel
+    for label, value in (("cursor_a", cursor_a), ("cursor_b", cursor_b)):
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{label} must be a finite number.")
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be a finite number.")
+    if (
+        isinstance(settle_s, bool)
+        or not isinstance(settle_s, (int, float))
+        or not math.isfinite(settle_s)
+        or not 0 <= settle_s <= 5
+    ):
+        raise ValueError("settle_s must be between 0 and 5 seconds.")
+    return normalized_mode, normalized_axis, source_channel, source_channel_b
+
+
+def configure_cursor_measurement(
+    scope: BaseTransport,
+    *,
+    mode: str = "manual",
+    axis: str = "time",
+    source_channel: int = 1,
+    source_channel_b: int | None = None,
+    cursor_a: float | None = None,
+    cursor_b: float | None = None,
+    settle_s: float = 0.5,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict[str, object]:
+    normalized_mode, normalized_axis, source_channel, source_channel_b = (
+        validate_cursor_options(
+            mode=mode,
+            axis=axis,
+            source_channel=source_channel,
+            source_channel_b=source_channel_b,
+            cursor_a=cursor_a,
+            cursor_b=cursor_b,
+            settle_s=settle_s,
+        )
+    )
+
+    commands = [
+        f":CURSor:MODE {'MANual' if normalized_mode == 'manual' else 'TRACk'}"
+    ]
+    if normalized_mode == "manual":
+        commands.extend(
+            [
+                ":CURSor:MANual:TYPE "
+                + ("TIME" if normalized_axis == "time" else "AMPLitude"),
+                f":CURSor:MANual:SOURce CHANnel{source_channel}",
+            ]
+        )
+        prefix = ":CURSor:MANual"
+    else:
+        commands.extend(
+            [
+                f":CURSor:TRACk:MODE {'X' if normalized_axis == 'time' else 'Y'}",
+                f":CURSor:TRACk:SOURce1 CHANnel{source_channel}",
+                f":CURSor:TRACk:SOURce2 CHANnel{source_channel_b}",
+            ]
+        )
+        prefix = ":CURSor:TRACk"
+
+    position_suffix_a = "CAX" if normalized_axis == "time" else "CAY"
+    position_suffix_b = "CBX" if normalized_axis == "time" else "CBY"
+    if cursor_a is not None:
+        commands.append(f"{prefix}:{position_suffix_a} {cursor_a:g}")
+    if cursor_b is not None:
+        commands.append(f"{prefix}:{position_suffix_b} {cursor_b:g}")
+    _write_checked(scope, commands)
+    if settle_s:
+        sleep(settle_s)
+
+    if normalized_mode == "manual":
+        return _read_manual_cursor_measurement(scope, normalized_axis)
+    return _read_track_cursor_measurement(scope, normalized_axis)
+
+
+def _read_manual_cursor_measurement(
+    scope: BaseTransport,
+    axis: str,
+) -> dict[str, object]:
+    position_unit = "s" if axis == "time" else "V"
+    position_a = "CAX" if axis == "time" else "CAY"
+    position_b = "CBX" if axis == "time" else "CBY"
+    value_a = "AXValue" if axis == "time" else "AYValue"
+    value_b = "BXValue" if axis == "time" else "BYValue"
+    result: dict[str, object] = {}
+    with scope.locked():
+        mode_raw = scope.query(":CURSor:MODE?")
+        axis_raw = scope.query(":CURSor:MANual:TYPE?")
+        source_a = scope.query(":CURSor:MANual:SOURce?").strip().upper()
+        result.update(
+            {
+                "mode": _normalize_cursor_mode_readback(mode_raw),
+                "axis": _normalize_cursor_axis_readback(axis_raw),
+                "source_a": source_a,
+                "source_b": None,
+                "position_a": _cursor_value(
+                    scope.query(f":CURSor:MANual:{position_a}?"), position_unit
+                ),
+                "position_b": _cursor_value(
+                    scope.query(f":CURSor:MANual:{position_b}?"), position_unit
+                ),
+                "cursor_a": {
+                    "x" if axis == "time" else "y": _cursor_value(
+                        scope.query(f":CURSor:MANual:{value_a}?"), position_unit
+                    )
+                },
+                "cursor_b": {
+                    "x" if axis == "time" else "y": _cursor_value(
+                        scope.query(f":CURSor:MANual:{value_b}?"), position_unit
+                    )
+                },
+            }
+        )
+        if axis == "time":
+            result["delta_x"] = _cursor_value(
+                scope.query(":CURSor:MANual:XDELta?"), "s"
+            )
+            result["inverse_delta_x"] = _cursor_value(
+                scope.query(":CURSor:MANual:IXDelta?"), "Hz"
+            )
+        else:
+            result["delta_y"] = _cursor_value(
+                scope.query(":CURSor:MANual:YDELta?"), "V"
+            )
+    return result
+
+
+def _read_track_cursor_measurement(
+    scope: BaseTransport,
+    axis: str,
+) -> dict[str, object]:
+    position_unit = "s" if axis == "time" else "V"
+    position_a = "CAX" if axis == "time" else "CAY"
+    position_b = "CBX" if axis == "time" else "CBY"
+    with scope.locked():
+        mode_raw = scope.query(":CURSor:MODE?")
+        axis_raw = scope.query(":CURSor:TRACk:MODE?")
+        return {
+            "mode": _normalize_cursor_mode_readback(mode_raw),
+            "axis": _normalize_cursor_axis_readback(axis_raw),
+            "source_a": scope.query(":CURSor:TRACk:SOURce1?").strip().upper(),
+            "source_b": scope.query(":CURSor:TRACk:SOURce2?").strip().upper(),
+            "position_a": _cursor_value(
+                scope.query(f":CURSor:TRACk:{position_a}?"), position_unit
+            ),
+            "position_b": _cursor_value(
+                scope.query(f":CURSor:TRACk:{position_b}?"), position_unit
+            ),
+            "cursor_a": {
+                "x": _cursor_value(scope.query(":CURSor:TRACk:AXValue?"), "s"),
+                "y": _cursor_value(scope.query(":CURSor:TRACk:AYValue?"), "V"),
+            },
+            "cursor_b": {
+                "x": _cursor_value(scope.query(":CURSor:TRACk:BXValue?"), "s"),
+                "y": _cursor_value(scope.query(":CURSor:TRACk:BYValue?"), "V"),
+            },
+            "delta_x": _cursor_value(
+                scope.query(":CURSor:TRACk:XDELta?"), "s"
+            ),
+            "inverse_delta_x": _cursor_value(
+                scope.query(":CURSor:TRACk:IXDelta?"), "Hz"
+            ),
+            "delta_y": _cursor_value(
+                scope.query(":CURSor:TRACk:YDELta?"), "V"
+            ),
+        }
+
+
+def _cursor_value(raw: str, unit: str) -> dict[str, object]:
+    value, valid = _parse_measurement_value(raw)
+    return {"value": value, "unit": unit, "raw": raw, "valid": valid}
+
+
+def _normalize_cursor_mode_readback(raw: str) -> str:
+    normalized = raw.strip().upper()
+    if normalized.startswith("MAN"):
+        return "manual"
+    if normalized.startswith("TRAC"):
+        return "track"
+    raise RigolDhoError(f"Unexpected cursor mode readback: {raw!r}.")
+
+
+def _normalize_cursor_axis_readback(raw: str) -> str:
+    normalized = raw.strip().upper()
+    if normalized in {"TIME", "X"}:
+        return "time"
+    if normalized in {"AMPL", "AMPLITUDE", "Y"}:
+        return "amplitude"
+    raise RigolDhoError(f"Unexpected cursor axis readback: {raw!r}.")
+
+
 def read_lan_status(scope: BaseTransport) -> dict[str, str]:
     with scope.locked():
         return {label: scope.query(command) for label, command in LAN_STATUS_QUERIES}
@@ -469,6 +692,20 @@ _CONTROL_ACTIONS = {
     "SINGLE": ":SINGle",
     "SING": ":SINGle",
 }
+_CURSOR_MODES = {
+    "MANUAL": "manual",
+    "MAN": "manual",
+    "TRACK": "track",
+    "TRAC": "track",
+}
+_CURSOR_AXES = {
+    "TIME": "time",
+    "X": "time",
+    "AMPLITUDE": "amplitude",
+    "AMPL": "amplitude",
+    "VOLTAGE": "amplitude",
+    "Y": "amplitude",
+}
 
 
 def _normalize_choice(value: str, choices: dict[str, str]) -> str:
@@ -492,6 +729,12 @@ def _normalize_trigger_source(source: str) -> str:
         if suffix.isdigit():
             return f"CHANnel{suffix}"
     raise ValueError(f"Unsupported trigger source {source!r}.")
+
+
+def _validate_analog_channel(channel: int, label: str) -> int:
+    if isinstance(channel, bool) or not isinstance(channel, int) or not 1 <= channel <= 4:
+        raise ValueError(f"{label} must be an integer from 1 to 4.")
+    return channel
 
 
 def _normalize_memory_depth(memory_depth: str | int) -> str:
@@ -528,7 +771,7 @@ def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Wav
         preamble = scope.query(":WAVeform:PREamble?")
 
         scope.write(":WAVeform:DATA?\n")
-        payload = scope.read_binary_block(consume_terminator=True)
+        payload = scope.read_binary_block()
 
     return _waveform_from_byte_payload(scope, channel, preamble, payload)
 
@@ -570,7 +813,7 @@ def read_memory_waveform(
 
         preamble = scope.query(":WAVeform:PREamble?")
         scope.write(":WAVeform:DATA?\n")
-        payload = scope.read_binary_block(consume_terminator=True)
+        payload = scope.read_binary_block()
         errors = read_system_errors(scope)
         if errors:
             raise RigolDhoError(
@@ -637,14 +880,14 @@ def capture_screen_image(scope: BaseTransport, method: str = "auto") -> tuple[by
             with scope.locked():
                 if candidate == "display_png":
                     scope.write(":DISPlay:DATA? PNG\n")
-                    return scope.read_binary_block(consume_terminator=True), candidate
+                    return scope.read_binary_block(), candidate
                 if candidate == "display":
                     scope.write(":DISPlay:DATA?\n")
-                    return scope.read_binary_block(consume_terminator=True), candidate
+                    return scope.read_binary_block(), candidate
                 if candidate == "save_image_png":
                     scope.write(":SAVE:IMAGe:FORMat PNG\n")
                     scope.write(":SAVE:IMAGe:DATA?\n")
-                    return scope.read_binary_block(consume_terminator=True), candidate
+                    return scope.read_binary_block(), candidate
         except Exception as exc:
             errors.append(f"{candidate}: {exc}")
     raise RigolDhoError("Screen image capture failed: " + "; ".join(errors))

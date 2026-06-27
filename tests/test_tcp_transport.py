@@ -77,14 +77,20 @@ class TCPTransportTests(unittest.TestCase):
         self.assertEqual(response, "RIGOL TECHNOLOGIES,DHO804D,SN,FW")
         self.assertEqual(seen, [b"*IDN?\n"])
 
-    def test_read_binary_block_ignores_newline_terminator_by_default(self) -> None:
+    def test_read_binary_block_consumes_newline_before_next_query(self) -> None:
+        seen: list[bytes] = []
+
         def handler(conn: socket.socket) -> None:
             conn.sendall(b"#14abcd\n")
-            time.sleep(0.1)
+            seen.append(conn.recv(1024))
+            conn.sendall(b"READY\n")
 
         host, port = run_one_shot_server(handler)
         with TCPTransport(host, port, timeout_s=1.0) as transport:
             self.assertEqual(transport.read_binary_block(), b"abcd")
+            self.assertEqual(transport.query("*IDN?"), "READY")
+
+        self.assertEqual(seen, [b"*IDN?\n"])
 
     def test_read_binary_block_can_consume_newline_terminator_when_requested(self) -> None:
         def handler(conn: socket.socket) -> None:
