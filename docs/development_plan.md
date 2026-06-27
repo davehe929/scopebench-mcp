@@ -137,6 +137,19 @@ Use a two-path strategy:
 
 MVP decision: capture reports always include a local rendered `preview.png`. When direct screenshot capture succeeds, they also include `screen.png`. The default direct screenshot method is `:DISPlay:DATA? PNG`; callers may disable it with `include_screenshot=false` or choose a specific method with `screenshot_method`.
 
+### Absolute Position Control
+
+`scope_configure_channel(offset_v=...)` and
+`scope_configure_timebase(offset_s=...)` expose absolute vertical and horizontal
+positioning through the documented DHO800 SCPI commands. Both inputs are
+validated as finite numbers before transport I/O. When supplied, the response
+includes the requested value and structured device readback.
+
+Do not hard-code one global host-side offset range: vertical limits depend on
+the active volts/div setting, while horizontal limits depend on the main
+timebase and RUN/STOP state. The instrument error queue and query readback are
+the source of truth. Relative nudge operations remain out of scope.
+
 ## USB Transport Decision
 
 The existing verified USB path uses Windows `visa64.dll` via `ctypes`. Keep this path working because it has already been tested with the DHO804D.

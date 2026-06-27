@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -33,6 +34,7 @@ from scope_mcp.drivers.rigol_dho import (
     read_status,
     validate_single_wait_options,
     validate_cursor_options,
+    validate_position_offset,
 )
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
@@ -455,6 +457,7 @@ def scope_configure_channel(
     transport_factory: TransportFactory | None = None,
     resource_lister: ResourceLister | None = None,
 ) -> dict:
+    validate_position_offset(offset_v, "offset_v")
     target = _target_dict(
         transport=transport,
         resource=resource,
@@ -476,13 +479,21 @@ def scope_configure_channel(
         )
         status = read_status(scope, channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
-    return _configuration_result(
+    result = _configuration_result(
         transport=transport,
         resource=resolved_resource,
         channel=channel,
         status=status,
         instrument=instrument,
     )
+    if offset_v is not None:
+        result["position"] = _position_result(
+            axis="vertical",
+            requested=offset_v,
+            unit="V",
+            raw=status["channel_offset"],
+        )
+    return result
 
 
 def scope_configure_timebase(
@@ -499,6 +510,7 @@ def scope_configure_timebase(
     transport_factory: TransportFactory | None = None,
     resource_lister: ResourceLister | None = None,
 ) -> dict:
+    validate_position_offset(offset_s, "offset_s")
     target = _target_dict(
         transport=transport,
         resource=resource,
@@ -512,13 +524,21 @@ def scope_configure_timebase(
         configure_timebase(scope, scale_s_per_div=scale_s_per_div, offset_s=offset_s)
         status = read_status(scope, channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
-    return _configuration_result(
+    result = _configuration_result(
         transport=transport,
         resource=resolved_resource,
         channel=channel,
         status=status,
         instrument=instrument,
     )
+    if offset_s is not None:
+        result["position"] = _position_result(
+            axis="horizontal",
+            requested=offset_s,
+            unit="s",
+            raw=status["time_offset"],
+        )
+    return result
 
 
 def scope_configure_trigger(
@@ -1431,3 +1451,28 @@ def _configuration_result(
     if instrument is not None:
         result["instrument"] = instrument
     return result
+
+
+def _position_result(
+    *,
+    axis: str,
+    requested: float,
+    unit: str,
+    raw: str,
+) -> dict[str, object]:
+    try:
+        value = float(raw)
+        valid = math.isfinite(value)
+    except (TypeError, ValueError):
+        value = None
+        valid = False
+    return {
+        "axis": axis,
+        "requested": {"value": float(requested), "unit": unit},
+        "readback": {
+            "value": value if valid else None,
+            "unit": unit,
+            "raw": raw,
+            "valid": valid,
+        },
+    }

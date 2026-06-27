@@ -18,6 +18,21 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 
 ## Validation Log
 
+### 2026-06-28 - DHO804D USB Absolute Position Control Smoke Test
+
+Validated the existing absolute position controls over USB/VISA with
+structured requested/actual readback:
+
+- CH1 vertical at `0.1 V/div`: requested `-0.2 V`, `+0.2 V`, and `0 V`; all
+  three `:CHANnel1:OFFSet?` values were valid and matched
+- main timebase at `1 ms/div`: requested `-2 ms`, `+2 ms`, and `0 s`; all three
+  `:TIMebase:MAIN:OFFSet?` values were valid and matched
+- each configuration batch completed with an empty SCPI error queue
+
+The original state was restored afterward: CH1 `50 mV/div`, approximately
+`-149.217 mV` offset, main timebase `200 us/div`, zero horizontal offset, and
+trigger status `TD`. LAN parity remains part of Router LAN Smoke.
+
 ### 2026-06-28 - USB Screenshot Terminator Regression
 
 During cursor hardware validation, manual CH1 time cursor commands completed

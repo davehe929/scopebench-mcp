@@ -179,8 +179,8 @@ Typical workflow:
 1. `scope_list`
 2. `scope_identify(serial="...")`
 3. `scope_status(channel=1, serial="...")`
-4. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", serial="...")`
-5. `scope_configure_timebase(scale_s_per_div=0.001, serial="...")`
+4. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", offset_v=-0.2, serial="...")`
+5. `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0.002, serial="...")`
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channel=1, measurements=["frequency", "vpp", "rms"], serial="...")` for concise instrument-side values.
 8. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
@@ -192,6 +192,9 @@ Typical workflow:
 14. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
+When an offset is supplied, the channel and timebase configuration tools return
+structured requested and actual position readback. Treat the device readback as
+authoritative because valid ranges depend on scale and acquisition state.
 `scope_capture_single` leaves the instrument stopped after a successful event by
 default. Set `run_after_capture=True` only when acquisition should be restored;
 the tool polls and reports the resulting non-STOP readback. A trigger timeout

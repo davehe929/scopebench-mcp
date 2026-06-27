@@ -171,6 +171,12 @@ class RigolDhoDriverTests(unittest.TestCase):
             ],
         )
 
+    def test_configure_channel_rejects_non_finite_offset_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "offset_v must be a finite number"):
+            configure_channel(transport, channel=1, offset_v=float("nan"))
+        self.assertEqual(transport.commands, [])
+
     def test_configure_timebase_trigger_and_acquisition(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
         configure_timebase(transport, scale_s_per_div=0.002, offset_s=0)
@@ -186,6 +192,12 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertIn(":TRIGger:EDGE:SLOPe POSitive", transport.commands)
         self.assertIn(":ACQuire:TYPE AVERage", transport.commands)
         self.assertIn(":ACQuire:AVERages 16", transport.commands)
+
+    def test_configure_timebase_rejects_non_finite_offset_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "offset_s must be a finite number"):
+            configure_timebase(transport, offset_s=float("inf"))
+        self.assertEqual(transport.commands, [])
 
     def test_configure_channel_raises_on_error_queue(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})

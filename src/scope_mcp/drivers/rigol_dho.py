@@ -118,6 +118,7 @@ def configure_channel(
         _require_positive(scale_v_per_div, "scale_v_per_div")
         commands.append(f":CHANnel{channel}:SCALe {scale_v_per_div:g}")
     if offset_v is not None:
+        validate_position_offset(offset_v, "offset_v")
         commands.append(f":CHANnel{channel}:OFFSet {offset_v:g}")
     _write_checked(scope, commands)
 
@@ -134,8 +135,20 @@ def configure_timebase(
         commands.append(":TIMebase:MODE MAIN")
         commands.append(f":TIMebase:MAIN:SCALe {scale_s_per_div:g}")
     if offset_s is not None:
+        validate_position_offset(offset_s, "offset_s")
         commands.append(f":TIMebase:MAIN:OFFSet {offset_s:g}")
     _write_checked(scope, commands)
+
+
+def validate_position_offset(value: float | None, label: str) -> None:
+    if value is None:
+        return
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+    ):
+        raise ValueError(f"{label} must be a finite number.")
 
 
 def configure_trigger(

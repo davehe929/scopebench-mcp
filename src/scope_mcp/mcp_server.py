@@ -167,7 +167,7 @@ def create_server():
         port: int = 5555,
         timeout_ms: int = 5000,
     ) -> dict:
-        """Configure common channel settings and read back status."""
+        """Configure channel settings with absolute vertical-position readback."""
 
         return tool_handlers.scope_configure_channel(
             channel=channel,
@@ -196,7 +196,7 @@ def create_server():
         port: int = 5555,
         timeout_ms: int = 5000,
     ) -> dict:
-        """Configure main timebase settings and read back status."""
+        """Configure main timebase with absolute horizontal-position readback."""
 
         return tool_handlers.scope_configure_timebase(
             scale_s_per_div=scale_s_per_div,

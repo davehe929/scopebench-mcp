@@ -160,12 +160,23 @@ Configuration tools should clear the instrument status before writing, check
 `:SYSTem:ERRor?` after the command batch, and return readback status. A reported
 SCPI error should fail the tool instead of being hidden.
 
+When `offset_v` is supplied, the response also includes a structured
+`position` object with axis `vertical`, the requested value in volts, and the
+parsed plus raw `:CHANnel<n>:OFFSet?` readback. The allowed offset range depends
+on the active vertical scale, so the device readback is authoritative.
+
 ### `scope_configure_timebase`
 
 Inputs:
 
 - scale_s_per_div
 - offset_s
+
+When `offset_s` is supplied, the response includes the same structured
+`position` shape with axis `horizontal`, seconds as the unit, and
+`:TIMebase:MAIN:OFFSet?` readback. The valid range depends on the main timebase
+and acquisition state. Both offset inputs must be finite numbers. These tools
+set absolute positions; relative nudge commands are intentionally not exposed.
 
 ### `scope_configure_trigger`
 

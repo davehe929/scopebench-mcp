@@ -79,6 +79,29 @@ python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; prin
 Each configuration smoke test should return a `status` object with readback
 fields and should fail if the instrument SCPI error queue reports an error.
 
+Absolute position and readback regression:
+
+1. Record the original CH1 scale/offset, main timebase scale/offset, and
+   acquisition state before changing anything.
+2. At `0.1 V/div`, request CH1 offsets `-0.2 V`, `+0.2 V`, and `0 V`. Confirm
+   each response contains `position.axis == "vertical"`, the requested value,
+   and a valid `:CHANnel1:OFFSet?` readback.
+3. At `1 ms/div`, request main timebase offsets `-2 ms`, `+2 ms`, and `0 s`.
+   Confirm each response contains `position.axis == "horizontal"`, the
+   requested value, and a valid `:TIMebase:MAIN:OFFSet?` readback.
+4. Observe that the trace/grid moves in both directions, then restore all
+   original values and the original acquisition state.
+
+The DHO800 vertical-offset range depends on volts/div. The horizontal-offset
+range depends on timebase and whether acquisition is running or stopped. Use
+the SCPI error queue and returned readback instead of assuming every requested
+value is accepted exactly.
+
+Verified on 2026-06-28 against DHO804D firmware `00.01.05` over USB/VISA. All
+six negative/positive/zero requests matched readback, and the original
+channel/timebase settings plus active acquisition state were restored. LAN
+position parity remains scheduled for Router LAN Smoke.
+
 MCP handler measurement smoke test:
 
 ```powershell

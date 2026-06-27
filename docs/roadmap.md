@@ -228,7 +228,15 @@ Goal: reliably observe and compare signals from the same physical event.
 Current cursor status: fake/no-hardware tests, implementation, documentation,
 and DHO804D USB/VISA manual/track smoke are complete. Track readback includes a
 verified 0.5-second settle delay. LAN parity is deferred to Router LAN Smoke;
-the task commit remains.
+the task is committed as `8d0427c`.
+
+Current position-control status: the existing absolute `offset_v` and
+`offset_s` paths now validate finite inputs before transport I/O and return
+structured requested/actual readback. Fake/no-hardware tests and documentation
+are complete. DHO804D USB/VISA smoke passed for negative, positive, and zero
+vertical and horizontal offsets with the original state restored afterward.
+LAN parity is deferred to Router LAN Smoke. Dynamic range enforcement remains
+instrument-side because it depends on scale and acquisition state.
 
 ### v0.3.0 - Advanced Acquisition And Analog Triggering
 

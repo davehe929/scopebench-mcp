@@ -222,25 +222,41 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(result["status"]["channel_scale"], "0.05")
 
     def test_scope_configure_channel_writes_and_reads_back(self) -> None:
-        transport = FakeTransport(make_responses())
+        responses = make_responses() | {":CHANnel1:OFFSet?": "-2.000000E-2"}
+        transport = FakeTransport(responses)
         result = scope_configure_channel(
             channel=1,
             enabled=True,
             coupling="dc",
             scale_v_per_div=0.1,
-            offset_v=0,
+            offset_v=-0.02,
             probe_ratio=10,
             transport_factory=lambda target: transport,
         )
         self.assertEqual(result["status"]["channel_coupling"], "DC")
+        self.assertEqual(
+            result["position"],
+            {
+                "axis": "vertical",
+                "requested": {"value": -0.02, "unit": "V"},
+                "readback": {
+                    "value": -0.02,
+                    "unit": "V",
+                    "raw": "-2.000000E-2",
+                    "valid": True,
+                },
+            },
+        )
         self.assertIn(":CHANnel1:SCALe 0.1", transport.commands)
+        self.assertIn(":CHANnel1:OFFSet -0.02", transport.commands)
         self.assertIn(":SYSTem:ERRor?", transport.commands)
 
     def test_scope_configure_timebase_trigger_and_acquisition_handlers(self) -> None:
-        transport = FakeTransport(make_responses())
-        scope_configure_timebase(
+        responses = make_responses() | {":TIMebase:MAIN:OFFSet?": "0.000000E+0"}
+        transport = FakeTransport(responses)
+        timebase_result = scope_configure_timebase(
             scale_s_per_div=0.002,
-            offset_s=0,
+            offset_s=0.0,
             transport_factory=lambda target: transport,
         )
         scope_configure_trigger(
@@ -255,9 +271,42 @@ class ToolHandlerTests(unittest.TestCase):
             transport_factory=lambda target: transport,
         )
         self.assertEqual(result["status"]["acq_depth"], "AUTO")
+        self.assertEqual(
+            timebase_result["position"],
+            {
+                "axis": "horizontal",
+                "requested": {"value": 0.0, "unit": "s"},
+                "readback": {
+                    "value": 0.0,
+                    "unit": "s",
+                    "raw": "0.000000E+0",
+                    "valid": True,
+                },
+            },
+        )
         self.assertIn(":TIMebase:MAIN:SCALe 0.002", transport.commands)
         self.assertIn(":TRIGger:EDGE:LEVel 0.14", transport.commands)
         self.assertIn(":ACQuire:TYPE NORMal", transport.commands)
+
+    def test_position_offsets_validate_before_opening_transport(self) -> None:
+        opened: list[dict] = []
+
+        def factory(target):
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        with self.assertRaisesRegex(ValueError, "offset_v must be a finite number"):
+            scope_configure_channel(
+                offset_v=float("nan"),
+                transport_factory=factory,
+            )
+        with self.assertRaisesRegex(ValueError, "offset_s must be a finite number"):
+            scope_configure_timebase(
+                offset_s=True,
+                transport_factory=factory,
+            )
+
+        self.assertEqual(opened, [])
 
     def test_scope_configure_channel_reports_error_queue(self) -> None:
         responses = make_responses() | {":SYSTem:ERRor?": '-100,"Command error"'}

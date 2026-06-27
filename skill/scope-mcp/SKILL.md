@@ -112,6 +112,12 @@ or verify the neighbor table before trusting a LAN result.
    - choose a timebase that shows a few cycles or the event window
    - set edge trigger source, slope, and level deliberately
 5. Read back status after configuration.
+   - `offset_v` and `offset_s` are absolute positions, not relative moves
+   - inspect `position.requested` and `position.readback`; device readback is
+     authoritative because the allowed range and quantization depend on the
+     current scale and acquisition state
+   - do not emulate repeated front-panel knob nudges when an absolute setting
+     is available
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
 7. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
 8. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.

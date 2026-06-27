@@ -4,7 +4,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 ## Current Branch
 
-- Working branch: `codex/cursor-measurements`
+- Working branch: `codex/position-controls`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
 
 ## Implemented
@@ -47,6 +47,12 @@ This file records the current state of the `scope-mcp` implementation so future 
 - Task 2 configuration local implementation:
   - Channel, timebase, trigger, and acquisition handlers.
   - Configuration batches clear status, check the SCPI error queue, and return readback status.
+  - Absolute `offset_v` and `offset_s` inputs reject non-finite values before
+    opening a transport and return structured requested/actual position data.
+  - Position fake/no-hardware tests, docs, and DHO804D USB/VISA smoke are
+    complete. Negative, positive, and zero offsets matched readback; original
+    channel/timebase state was restored. LAN parity is deferred to Router LAN
+    Smoke.
 - Task 3 screenshot local implementation:
   - Standalone `scope_screenshot` writes `metadata.json` and `screen.png` without waveform CSV.
   - `scope_acquire_screen` still treats screenshot failure as non-fatal for waveform capture.
