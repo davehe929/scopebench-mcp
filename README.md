@@ -131,6 +131,7 @@ The initial MCP tools are:
 - `scope_list`
 - `scope_webcontrol_status`
 - `scope_webcontrol_capture`
+- `scope_webcontrol_input`
 - `scope_identify`
 - `scope_status`
 - `scope_configure_channel`
@@ -163,6 +164,13 @@ detection. It does not open control WebSockets or send pointer/touch input.
 captures only the `1024 x 600` remote-panel canvas, and saves
 `remote_panel.png` plus `metadata.json`. It does not run autoset or change
 trigger/acquisition state; the image reflects the scope's current display.
+
+`scope_webcontrol_input(...)` sends exactly one `click`, touch `tap`, or
+`drag` to panel pixel coordinates. It requires `confirm_input=True` and a
+non-empty `expected_effect`, rejects coordinates outside the detected canvas,
+and saves `before_panel.png`, `after_panel.png`, and `metadata.json`. Raw
+coordinates are model-, firmware-, and layout-dependent. Prefer SCPI for
+normal control and use SCPI readback after UI input whenever practical.
 
 Typical workflow:
 
@@ -214,11 +222,15 @@ After LAN reachability is established, optionally call:
 ```text
 scope_webcontrol_status(host="<scope_ip>", web_port=80)
 scope_webcontrol_capture(host="<scope_ip>", web_port=80)
+scope_webcontrol_input(host="<scope_ip>", action="tap", x=772, y=105,
+                       expected_effect="Close the visible menu",
+                       confirm_input=True)
 ```
 
 The status tool only discovers the instrument-provided HTTP interface. The
 capture tool receives the browser video canvas but sends no pointer/touch
-input. Remote input remains a separate, later WebControl milestone.
+input. The input tool is a separately gated operation that records visual
+evidence but does not treat image differences as proof of semantic success.
 
 On Windows, unbound socket-connect results can be misleading when VPN, proxy,
 or tunnel adapters are active. Bind probes to the Ethernet source address or

@@ -22,6 +22,8 @@ This file records the current state of the `scope-mcp` implementation so future 
 - Pure Python MCP tool handlers for:
   - `scope_list`
   - `scope_webcontrol_status`
+  - `scope_webcontrol_capture`
+  - `scope_webcontrol_input`
   - `scope_identify`
   - `scope_status`
   - `scope_configure_channel`
@@ -143,6 +145,18 @@ This file records the current state of the `scope-mcp` implementation so future 
   - DHO804D hardware smoke passed at `1024 x 600`, including two consecutive
     independent browser sessions.
   - Sends no pointer/touch input and does not change scope settings.
+- LAN WebControl W3 implementation:
+  - `scope_webcontrol_input` sends exactly one `click`, touchscreen `tap`, or
+    bounded `drag` after `confirm_input=True` and a non-empty
+    `expected_effect`.
+  - Coordinates are panel pixels and are rejected outside the detected canvas.
+  - Arbitrary JavaScript, keyboard input, navigation, and action sequences are
+    not exposed.
+  - Saves `before_panel.png`, `after_panel.png`, and `metadata.json`, including
+    action intent, coordinates, hashes, and video readiness counters.
+  - DHO804D hardware smoke passed for click, tap, and drag. The test changed
+    waveform brightness from 50% to 66%, restored it to 50%, and closed the
+    Display menu.
 
 ## Verified Hardware
 
@@ -210,15 +224,15 @@ Current local status:
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`.
+- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`; WebControl W1 and W2 committed as `f8a3ab4` and `fe65d46`.
 
-Current checkpoint work:
+Current WebControl checkpoint:
 
 ```text
-refresh release documentation
-run no-hardware tests and package/import checks
-repeat public-tree hygiene checks
-commit and create the local USB+LAN MVP tag
+W1 discovery: complete and committed
+W2 read-only browser capture: complete and committed
+W3 gated click/tap/drag: implementation and hardware smoke complete
+W3 documentation and final commit: complete
 ```
 
 Working loop for each task:
@@ -227,8 +241,8 @@ Working loop for each task:
 design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
 ```
 
-LAN WebControl W1 discovery and W2 browser-based read-only capture are complete.
-Stop before W3 input automation. SCPI remains the preferred machine-control
-interface.
+LAN WebControl W1 discovery, W2 browser-based read-only capture, and W3 gated
+input automation are complete. SCPI remains the preferred machine-control
+interface; WebControl input is for UI-only paths and remote front-panel work.
 
 Before public release, ensure vendor manuals, generated captures, private planning, and commercial notes remain outside the public repository.

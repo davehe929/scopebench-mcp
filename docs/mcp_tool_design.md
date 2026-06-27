@@ -103,6 +103,40 @@ The capture reflects the current scope state. If a stable waveform is required,
 configure or autoset the scope as a separate, explicitly authorized operation
 before calling this read-only tool.
 
+### `scope_webcontrol_input`
+
+Send exactly one gated pointer action to the discovered WebControl panel and
+save before/after visual evidence.
+
+Inputs:
+
+- host and optional web_port
+- action: `click`, `tap`, or `drag`
+- x and y: start coordinates in panel pixels
+- end_x and end_y: required only for `drag`
+- duration_ms: bounded drag duration from 100 to 3000 ms
+- expected_effect: required description of the intended UI result
+- confirm_input: must be true
+- timeout_ms, settle_ms, browser_channel, captures_dir, and capture_name
+
+Safety and evidence contract:
+
+- validate confirmation, intent, action, and basic coordinates before probing
+  the instrument
+- reuse W1 same-origin discovery and the W2 H.264 readiness check
+- resolve coordinates against the detected canvas and reject points outside it
+- expose no arbitrary JavaScript, keyboard input, navigation, or action list
+- send one browser mouse click, touchscreen tap, or bounded mouse drag
+- observe a new video keyframe after input
+- save `before_panel.png`, `after_panel.png`, and `metadata.json`
+- record action coordinates, expected effect, video counters, and image hashes
+- close the browser context and browser on success or failure
+
+Before/after images prove that evidence was captured around the action; a frame
+difference does not prove that the expected semantic effect occurred. Prefer
+SCPI instead of raw coordinates for ordinary control, and use SCPI readback
+after WebControl input whenever the affected state has a query interface.
+
 ### `scope_identify`
 
 Return `*IDN?` parsed into vendor, model, serial, firmware, and raw string.

@@ -4,7 +4,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Port `5025` refused connections on the tested unit. |
-| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Read-only capture verified | Port `80` discovery and Playwright capture of the `1024 x 600` `control.html` canvas passed. Remote input is not implemented. |
+| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -68,6 +68,25 @@ Two consecutive independent browser capture sessions passed. Browser contexts
 and browsers were closed after each call. W2 sent no pointer/touch input and did
 not run autoset or change oscilloscope settings; autoset was a separate smoke
 test preparation step.
+
+### 2026-06-27 - DHO804D LAN WebControl W3 Smoke Test
+
+Validated `scope_webcontrol_input` with headless Microsoft Edge and explicit
+human confirmation. Every action used panel pixel coordinates and saved
+before/after PNG evidence plus metadata.
+
+Verified actions:
+
+- mouse `click` at `(990, 80)` opened the Display menu
+- mouse `drag` moved the waveform-brightness slider from 50% to 66%
+- a second drag restored waveform brightness to 50%
+- touchscreen `tap` at `(772, 105)` closed the Display menu
+
+Each session observed at least one H.264 keyframe before input and a new
+keyframe afterward. A final read-only LAN SCPI status query confirmed the
+expected acquisition, trigger, timebase, and CH1 settings remained in place.
+The brightness restoration was also confirmed visually at 50% before closing
+the menu.
 
 ### 2026-06-26 - DHO804D USB/VISA Smoke Test
 

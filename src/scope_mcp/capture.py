@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import csv
+import hashlib
+import json
 import re
 import struct
 import zlib
@@ -200,6 +201,93 @@ def write_webcontrol_capture_report(
     return files
 
 
+def write_webcontrol_input_report(
+    root: Path,
+    before_image: bytes,
+    after_image: bytes,
+    *,
+    host: str,
+    web_port: int,
+    control_page_url: str,
+    selector: str,
+    width: int,
+    height: int,
+    browser_channel: str,
+    action: str,
+    x: float,
+    y: float,
+    end_x: float | None,
+    end_y: float | None,
+    duration_ms: int,
+    expected_effect: str,
+    decoded_packets_before: int,
+    decoded_packets_after: int,
+    keyframes_before: int,
+    keyframes_after: int,
+    capture_name: str | None = None,
+) -> dict:
+    directory = root / (capture_name or default_webcontrol_input_name(host))
+    directory.mkdir(parents=True, exist_ok=True)
+
+    metadata_path = directory / "metadata.json"
+    before_path = directory / "before_panel.png"
+    after_path = directory / "after_panel.png"
+    before_path.write_bytes(before_image)
+    after_path.write_bytes(after_image)
+    before_sha256 = hashlib.sha256(before_image).hexdigest()
+    after_sha256 = hashlib.sha256(after_image).hexdigest()
+
+    files = {
+        "directory": str(directory),
+        "metadata": str(metadata_path),
+        "before_panel_image": str(before_path),
+        "after_panel_image": str(after_path),
+    }
+    metadata = {
+        "schema_version": 1,
+        "source": {
+            "host": host,
+            "web_port": web_port,
+            "control_page_url": control_page_url,
+        },
+        "remote_panel": {
+            "format": "png",
+            "method": "playwright_canvas_input",
+            "selector": selector,
+            "width": width,
+            "height": height,
+            "browser_channel": browser_channel,
+            "decoded_packets_before": decoded_packets_before,
+            "decoded_packets_after": decoded_packets_after,
+            "keyframes_before": keyframes_before,
+            "keyframes_after": keyframes_after,
+        },
+        "action": {
+            "type": action,
+            "coordinate_space": "panel_pixels",
+            "x": x,
+            "y": y,
+            "end_x": end_x,
+            "end_y": end_y,
+            "duration_ms": duration_ms,
+            "expected_effect": expected_effect,
+            "confirmed": True,
+        },
+        "evidence": {
+            "before_sha256": before_sha256,
+            "after_sha256": after_sha256,
+            "visual_change_detected": before_sha256 != after_sha256,
+        },
+        "read_only": False,
+        "files": files,
+    }
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return files
+
+
 def default_capture_name(waveform: Waveform) -> str:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     resource = re.sub(r"[^A-Za-z0-9]+", "_", waveform.resource).strip("_").lower()
@@ -218,6 +306,12 @@ def default_webcontrol_capture_name(host: str) -> str:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     host_part = re.sub(r"[^A-Za-z0-9]+", "_", host).strip("_").lower()
     return f"{timestamp}_{host_part or 'scope'}_webcontrol"
+
+
+def default_webcontrol_input_name(host: str) -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    host_part = re.sub(r"[^A-Za-z0-9]+", "_", host).strip("_").lower()
+    return f"{timestamp}_{host_part or 'scope'}_webcontrol_input"
 
 
 def render_waveform_preview_png(

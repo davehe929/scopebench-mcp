@@ -73,6 +73,44 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_webcontrol_input(
+        host: str,
+        action: str,
+        x: float,
+        y: float,
+        expected_effect: str,
+        confirm_input: bool = False,
+        end_x: float | None = None,
+        end_y: float | None = None,
+        duration_ms: int = 500,
+        web_port: int = 80,
+        timeout_ms: int = 15_000,
+        settle_ms: int = 1000,
+        browser_channel: str = "chromium",
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+    ) -> dict:
+        """Send one confirmed WebControl pointer action with visual evidence."""
+
+        return tool_handlers.scope_webcontrol_input(
+            host=host,
+            action=action,
+            x=x,
+            y=y,
+            expected_effect=expected_effect,
+            confirm_input=confirm_input,
+            end_x=end_x,
+            end_y=end_y,
+            duration_ms=duration_ms,
+            web_port=web_port,
+            timeout_ms=timeout_ms,
+            settle_ms=settle_ms,
+            browser_channel=browser_channel,
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+        )
+
+    @mcp.tool()
     def scope_identify(
         transport: str = "usb",
         resource: str | None = None,

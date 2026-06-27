@@ -12,6 +12,7 @@ from scope_mcp.capture import (
     write_capture_report,
     write_screenshot_report,
     write_webcontrol_capture_report,
+    write_webcontrol_input_report,
 )
 from scope_mcp.drivers.rigol_dho import (
     autoscale,
@@ -40,9 +41,12 @@ from scope_mcp.transports.visa import (
 from scope_mcp.webcontrol import probe_webcontrol
 from scope_mcp.webcontrol_browser import (
     BrowserPanelCapture,
+    BrowserPanelInteraction,
     capture_webcontrol_panel,
+    interact_webcontrol_panel,
     validate_browser_channel,
     validate_control_page_origin,
+    validate_webcontrol_action,
 )
 
 
@@ -50,6 +54,7 @@ TransportFactory = Callable[[dict], BaseTransport]
 ResourceLister = Callable[[], list[str]]
 WebControlProbe = Callable[..., dict]
 BrowserCapture = Callable[..., BrowserPanelCapture]
+BrowserInteraction = Callable[..., BrowserPanelInteraction]
 
 
 def parse_idn(raw: str) -> dict[str, str]:
@@ -209,6 +214,153 @@ def scope_webcontrol_capture(
         "note": (
             "The browser opened the instrument-provided WebControl page and "
             "captured its display canvas without sending pointer/touch input."
+        ),
+    }
+
+
+def scope_webcontrol_input(
+    *,
+    host: str,
+    action: str,
+    x: float,
+    y: float,
+    expected_effect: str,
+    confirm_input: bool = False,
+    end_x: float | None = None,
+    end_y: float | None = None,
+    duration_ms: int = 500,
+    web_port: int = 80,
+    timeout_ms: int = 15_000,
+    settle_ms: int = 1000,
+    browser_channel: str = "chromium",
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    webcontrol_probe: WebControlProbe | None = None,
+    browser_interaction: BrowserInteraction | None = None,
+) -> dict:
+    if confirm_input is not True:
+        raise ValueError(
+            "scope_webcontrol_input requires confirm_input=True because it "
+            "sends remote front-panel input."
+        )
+    if not isinstance(expected_effect, str) or not expected_effect.strip():
+        raise ValueError("expected_effect must describe the intended UI change.")
+    expected_effect = expected_effect.strip()
+    if len(expected_effect) > 500:
+        raise ValueError("expected_effect must not exceed 500 characters.")
+    if isinstance(settle_ms, bool) or not 0 <= settle_ms <= 30_000:
+        raise ValueError("settle_ms must be between 0 and 30000.")
+    validate_browser_channel(browser_channel)
+    validate_webcontrol_action(action, x, y, end_x, end_y, duration_ms)
+
+    discovery = scope_webcontrol_status(
+        host=host,
+        web_port=web_port,
+        timeout_ms=timeout_ms,
+        webcontrol_probe=webcontrol_probe,
+    )
+    control_page_url = discovery.get("control_page_url")
+    if not discovery.get("reachable"):
+        detail = discovery.get("error", "HTTP service did not respond")
+        raise RuntimeError(f"WebControl HTTP probe failed: {detail}")
+    if not discovery.get("webcontrol_detected") or not control_page_url:
+        raise RuntimeError(
+            "WebControl page evidence or control page URL was not found."
+        )
+    validate_control_page_origin(control_page_url, host, web_port)
+
+    interaction = (browser_interaction or interact_webcontrol_panel)(
+        url=control_page_url,
+        action=action,
+        x=x,
+        y=y,
+        end_x=end_x,
+        end_y=end_y,
+        duration_ms=duration_ms,
+        timeout_ms=timeout_ms,
+        settle_ms=settle_ms,
+        browser_channel=browser_channel,
+    )
+    validate_control_page_origin(interaction.page_url, host, web_port)
+    for label, image in (
+        ("before", interaction.before_image),
+        ("after", interaction.after_image),
+    ):
+        if not image.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError(
+                f"Playwright WebControl {label} evidence is not PNG data."
+            )
+    if interaction.width <= 0 or interaction.height <= 0:
+        raise RuntimeError("Playwright WebControl input has invalid dimensions.")
+    if interaction.keyframes_before < 1:
+        raise RuntimeError("WebControl input did not observe a pre-action keyframe.")
+    if interaction.keyframes_after <= interaction.keyframes_before:
+        raise RuntimeError(
+            "WebControl input did not observe a new post-action keyframe."
+        )
+    if interaction.decoded_packets_after <= interaction.decoded_packets_before:
+        raise RuntimeError("WebControl video did not advance after the input action.")
+
+    files = write_webcontrol_input_report(
+        Path(captures_dir),
+        interaction.before_image,
+        interaction.after_image,
+        host=host,
+        web_port=web_port,
+        control_page_url=interaction.page_url,
+        selector=interaction.selector,
+        width=interaction.width,
+        height=interaction.height,
+        browser_channel=interaction.browser_channel,
+        action=interaction.action,
+        x=interaction.start_x,
+        y=interaction.start_y,
+        end_x=interaction.end_x,
+        end_y=interaction.end_y,
+        duration_ms=interaction.duration_ms,
+        expected_effect=expected_effect,
+        decoded_packets_before=interaction.decoded_packets_before,
+        decoded_packets_after=interaction.decoded_packets_after,
+        keyframes_before=interaction.keyframes_before,
+        keyframes_after=interaction.keyframes_after,
+        capture_name=capture_name,
+    )
+    visual_change_detected = interaction.before_image != interaction.after_image
+    return {
+        "transport": "lan",
+        "host": host,
+        "web_port": web_port,
+        "page_url": interaction.page_url,
+        "page_title": interaction.page_title,
+        "action": {
+            "type": interaction.action,
+            "coordinate_space": "panel_pixels",
+            "x": interaction.start_x,
+            "y": interaction.start_y,
+            "end_x": interaction.end_x,
+            "end_y": interaction.end_y,
+            "duration_ms": interaction.duration_ms,
+            "expected_effect": expected_effect,
+            "confirmed": True,
+        },
+        "panel": {
+            "selector": interaction.selector,
+            "width": interaction.width,
+            "height": interaction.height,
+            "browser_channel": interaction.browser_channel,
+            "decoded_packets_before": interaction.decoded_packets_before,
+            "decoded_packets_after": interaction.decoded_packets_after,
+            "keyframes_before": interaction.keyframes_before,
+            "keyframes_after": interaction.keyframes_after,
+        },
+        "files": files,
+        "discovery": discovery,
+        "visual_change_detected": visual_change_detected,
+        "read_only": False,
+        "note": (
+            "One explicitly confirmed WebControl panel input was sent. "
+            "Before/after images are evidence, not proof that the expected "
+            "semantic effect occurred. Prefer SCPI readback where available."
         ),
     }
 

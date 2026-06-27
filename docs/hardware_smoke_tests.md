@@ -215,6 +215,37 @@ least one keyframe before saving. Autoset is test preparation, not part of
 `scope_webcontrol_capture`; W2 itself sends no remote-panel input and does not
 change trigger or acquisition settings.
 
+Gated WebControl input smoke test:
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_webcontrol_input; print(scope_webcontrol_input(host='192.168.42.3', action='click', x=990, y=80, expected_effect='Open the top-right Display menu', confirm_input=True, timeout_ms=20000, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w3_click_menu'))"
+```
+
+Only run this test after a human confirms remote front-panel input is allowed.
+Inspect a current `scope_webcontrol_capture` before choosing coordinates.
+
+Expected evidence files:
+
+- `before_panel.png`
+- `after_panel.png`
+- `metadata.json`
+
+Verified on 2026-06-27 with DHO804D firmware `00.01.05`:
+
+```text
+click (990, 80): opened the Display menu
+drag (573, 188) -> (620, 188): waveform brightness 50% -> 66%
+drag (622, 188) -> (573, 188): waveform brightness restored to 50%
+tap (772, 105): closed the Display menu
+canvas: 1024 x 600
+post-action keyframe observed: yes, for every action
+```
+
+The smoke test restored the temporary brightness change. A final LAN SCPI
+status query returned the expected CH1, trigger, timebase, and acquisition
+state. Coordinates are specific to the current model, firmware, and visible
+menu layout; do not reuse them without inspecting the current panel.
+
 Recommended DHO804D bring-up uses USB/VISA first, because the LAN path may not
 be reachable until static settings are applied:
 
