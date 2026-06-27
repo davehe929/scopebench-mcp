@@ -219,4 +219,13 @@ interface, not as a replacement for SCPI:
 This work uses the instrument's existing remote front panel; it does not add a
 new GUI application to `scope-mcp`.
 
+Execution split:
+
+1. W1 discovery and read-only HTTP capability probe.
+2. W2 browser-based remote-panel viewing and capture.
+3. W3 carefully gated click, touch, and gesture automation with evidence.
+
+Current status: W1 fake/no-hardware tests, implementation, documentation, and
+DHO804D read-only LAN smoke validation are complete. W2 and W3 have not started.
+
 

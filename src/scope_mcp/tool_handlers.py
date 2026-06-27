@@ -33,10 +33,12 @@ from scope_mcp.transports.visa import (
     describe_usb_resources,
     select_usb_resource,
 )
+from scope_mcp.webcontrol import probe_webcontrol
 
 
 TransportFactory = Callable[[dict], BaseTransport]
 ResourceLister = Callable[[], list[str]]
+WebControlProbe = Callable[..., dict]
 
 
 def parse_idn(raw: str) -> dict[str, str]:
@@ -96,6 +98,23 @@ def scope_list(
             "note": "LAN scope_list returns configured targets only; it does not open or verify the connection in v0.",
         }
     raise ValueError(f"Unsupported transport: {transport}")
+
+
+def scope_webcontrol_status(
+    *,
+    host: str,
+    web_port: int = 80,
+    timeout_ms: int = 3000,
+    webcontrol_probe: WebControlProbe | None = None,
+) -> dict:
+    if not host or not host.strip():
+        raise ValueError("WebControl status requires an explicit LAN host.")
+    probe = webcontrol_probe or probe_webcontrol
+    return probe(
+        host=host,
+        web_port=web_port,
+        timeout_ms=timeout_ms,
+    )
 
 
 def scope_identify(

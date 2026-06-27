@@ -119,6 +119,7 @@ python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
 The initial MCP tools are:
 
 - `scope_list`
+- `scope_webcontrol_status`
 - `scope_identify`
 - `scope_status`
 - `scope_configure_channel`
@@ -140,6 +141,11 @@ used only as the address and `*IDN?` is used as the final identity check.
 If multiple matching USB scopes are connected and neither `resource` nor
 `serial` is provided, the MCP layer asks for an explicit target instead of
 silently selecting one.
+
+For LAN targets, `scope_webcontrol_status(host="<scope_ip>")` performs a
+read-only, bounded `HTTP GET /` probe of the oscilloscope-provided WebControl
+page. It reports HTTP reachability separately from RIGOL/WebControl page
+detection. It does not open control WebSockets or send pointer/touch input.
 
 Typical workflow:
 
@@ -185,6 +191,15 @@ The recommended DHO804D bring-up path is:
 3. Confirm the returned `lan_status` shows the expected IP settings and, once the link settles, `status: CONNECTED`.
 4. From the PC, validate the intended interface with bound ping or ARP/neighbor checks.
 5. Use `transport="lan", host="<scope_ip>", port=5555` for MCP calls.
+
+After LAN reachability is established, optionally call:
+
+```text
+scope_webcontrol_status(host="<scope_ip>", web_port=80)
+```
+
+This only discovers the instrument-provided HTTP interface. Browser video and
+remote input are separate, later WebControl milestones.
 
 On Windows, unbound socket-connect results can be misleading when VPN, proxy,
 or tunnel adapters are active. Bind probes to the Ethernet source address or

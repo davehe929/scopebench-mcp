@@ -21,6 +21,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 - MCP server wrapper using the official Python MCP SDK as an optional dependency.
 - Pure Python MCP tool handlers for:
   - `scope_list`
+  - `scope_webcontrol_status`
   - `scope_identify`
   - `scope_status`
   - `scope_configure_channel`
@@ -125,6 +126,14 @@ This file records the current state of the `scope-mcp` implementation so future 
     responded to `*IDN?` afterward.
   - The scope was restored to RUN after the stopped-memory smoke test.
 - No-hardware tests with fake transport.
+- LAN WebControl W1 implementation:
+  - `scope_webcontrol_status` performs only a bounded `HTTP GET /`.
+  - Reports HTTP reachability separately from RIGOL/WebControl detection.
+  - Discovers a `control.html` link when present.
+  - Does not open WebSocket control channels or send remote-panel input.
+  - Fake HTTP and handler tests are complete.
+  - DHO804D read-only hardware smoke passed on `192.168.42.3:80`: `200 OK`,
+    title `RIGOL Web Control`, and a discovered `control.html` link.
 
 ## Verified Hardware
 
@@ -209,9 +218,8 @@ Working loop for each task:
 design -> fake/no-hardware tests -> implementation -> unittest/py_compile -> hardware smoke test -> documentation -> commit
 ```
 
-After the USB+LAN checkpoint, the proposed next milestone is an optional LAN
-WebControl path for remote front-panel viewing and carefully gated browser input.
-SCPI remains the preferred machine-control interface. Start with read-only
-capability probing and remote-panel capture before automating clicks or gestures.
+LAN WebControl W1 discovery and read-only HTTP probing is complete. Stop before
+W2 browser-based viewing or W3 input automation. SCPI remains the preferred
+machine-control interface.
 
 Before public release, ensure vendor manuals, generated captures, private planning, and commercial notes remain outside the public repository.

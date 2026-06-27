@@ -22,6 +22,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 ## Current Tools
 
 - `scope_list`: list USB VISA resources or echo a configured LAN target.
+- `scope_webcontrol_status`: probe a configured LAN target's WebControl HTTP page without sending remote-panel input.
 - `scope_identify`: query and parse `*IDN?`.
 - `scope_status`: read common channel, timebase, trigger, acquisition, and waveform status.
 - `scope_configure_channel`: configure display, coupling, probe ratio, scale, and offset.
@@ -62,6 +63,12 @@ user to choose a `resource` or `serial` instead of guessing.
 For LAN targets, pass `host` and `port` explicitly. On the verified DHO804D,
 direct static Ethernet uses raw SCPI on port `5555` after LAN settings have
 been applied. Port `5025` refused connections on the tested unit.
+
+Use `scope_webcontrol_status(host="<scope_ip>")` when the user needs to know
+whether the scope-provided WebControl HTTP page is reachable. Treat
+`reachable` and `webcontrol_detected` as different claims. This W1 tool does
+not display the live browser panel and cannot click, touch, drag, or change
+scope state.
 
 For first-time DHO804D LAN bring-up, prefer the known-good USB/VISA path:
 
@@ -161,3 +168,4 @@ When reporting results, include the fields that matter for the user's question:
 - Do not read millions of samples directly into the response.
 - Do not mark LAN support as verified from socket-connect results alone; confirm ARP/MAC reachability and real SCPI responses.
 - Do not change oscilloscope LAN settings without explicit human confirmation.
+- Do not claim WebControl input is available from a successful read-only HTTP probe.

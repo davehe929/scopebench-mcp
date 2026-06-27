@@ -4,6 +4,7 @@
 | --- | --- | --- | --- | --- | --- |
 | RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Port `5025` refused connections on the tested unit. |
+| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Read-only discovery verified | Bounded `GET /` on port `80` returned `200 OK`, title `RIGOL Web Control`, and a `control.html` link. Browser viewing and remote input are not yet implemented. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -16,6 +17,32 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 ```
 
 ## Validation Log
+
+### 2026-06-27 - DHO804D LAN WebControl W1 Smoke Test
+
+Validated the read-only `scope_webcontrol_status` handler against the configured
+DHO804D LAN target:
+
+```text
+host: 192.168.42.3
+web_port: 80
+HTTP status: 200 OK
+content type: text/html
+body bytes read: 3594
+body truncated: false
+page title: RIGOL Web Control
+control page URL: http://192.168.42.3/control.html
+```
+
+Detected evidence:
+
+- RIGOL marker
+- WebControl marker
+- `control.html` link
+
+The probe performed only a bounded `HTTP GET /`. It did not open WebSocket
+channels or send pointer/touch input. This validation covers W1 discovery only;
+it does not claim browser-panel viewing or automated remote control.
 
 ### 2026-06-26 - DHO804D USB/VISA Smoke Test
 

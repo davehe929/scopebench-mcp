@@ -37,6 +37,20 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_webcontrol_status(
+        host: str,
+        web_port: int = 80,
+        timeout_ms: int = 3000,
+    ) -> dict:
+        """Probe the scope WebControl HTTP page without sending input."""
+
+        return tool_handlers.scope_webcontrol_status(
+            host=host,
+            web_port=web_port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_identify(
         transport: str = "usb",
         resource: str | None = None,

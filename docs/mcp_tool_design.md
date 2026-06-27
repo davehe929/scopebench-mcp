@@ -46,6 +46,30 @@ Return all candidate resources rather than picking the first RIGOL instrument. I
 
 For LAN v0, return configured host/port targets with `verified: false` unless the tool actually opens a connection. This prevents callers from mistaking a configured LAN target for a tested connection.
 
+### `scope_webcontrol_status`
+
+Probe the oscilloscope-provided WebControl HTTP root without sending remote
+front-panel input.
+
+Inputs:
+
+- host: required LAN hostname or IP address
+- web_port: HTTP port, default 80
+- timeout_ms: bounded request timeout, default 3000
+
+The probe performs only `HTTP GET /`, reads at most 64 KiB, and closes the
+connection. Return HTTP reachability, status, content type, page title,
+RIGOL/WebControl evidence, and a discovered `control.html` URL when present.
+Keep these claims separate:
+
+- `reachable`: an HTTP response was received
+- `vendor_detected`: the bounded page content contained a RIGOL marker
+- `webcontrol_detected`: the page contained a WebControl marker or control-page reference
+
+Connection failures should return structured `reachable: false` results so an
+agent can distinguish an unavailable HTTP service from invalid tool input.
+This tool must not open WebSocket control channels or send click/touch events.
+
 ### `scope_identify`
 
 Return `*IDN?` parsed into vendor, model, serial, firmware, and raw string.

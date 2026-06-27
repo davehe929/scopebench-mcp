@@ -26,6 +26,7 @@ from scope_mcp.tool_handlers import (
     scope_measure,
     scope_screenshot,
     scope_status,
+    scope_webcontrol_status,
 )
 
 
@@ -74,6 +75,34 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(parsed["model"], "DHO804D")
         self.assertEqual(parsed["serial"], "SN123")
         self.assertEqual(parsed["firmware"], "00.01.05")
+
+    def test_scope_webcontrol_status_uses_read_only_probe(self) -> None:
+        calls = []
+
+        def probe(*, host: str, web_port: int, timeout_ms: int) -> dict:
+            calls.append((host, web_port, timeout_ms))
+            return {
+                "transport": "lan",
+                "host": host,
+                "web_port": web_port,
+                "reachable": True,
+                "webcontrol_detected": True,
+                "read_only": True,
+            }
+
+        result = scope_webcontrol_status(
+            host="192.0.2.10",
+            web_port=8080,
+            timeout_ms=2500,
+            webcontrol_probe=probe,
+        )
+
+        self.assertEqual(calls, [("192.0.2.10", 8080, 2500)])
+        self.assertTrue(result["read_only"])
+
+    def test_scope_webcontrol_status_requires_host(self) -> None:
+        with self.assertRaisesRegex(ValueError, "host"):
+            scope_webcontrol_status(host="")
 
     def test_scope_identify_uses_transport_factory(self) -> None:
         result = scope_identify(

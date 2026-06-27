@@ -156,6 +156,32 @@ Verified DHO804D static direct-Ethernet target:
 }
 ```
 
+Read-only WebControl discovery smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_webcontrol_status; print(scope_webcontrol_status(host='192.168.42.3', web_port=80))"
+```
+
+Expected behavior:
+
+- `reachable` is true when the HTTP service answers.
+- `vendor_detected` and `webcontrol_detected` reflect bounded HTML evidence.
+- `read_only` is true.
+- The probe does not open WebSocket ports or send remote-panel input.
+
+Verified on 2026-06-27 against DHO804D firmware `00.01.05`:
+
+```text
+http_status: 200
+page_title: RIGOL Web Control
+body_bytes_read: 3594
+body_truncated: false
+vendor_detected: true
+webcontrol_detected: true
+control_page_url: http://192.168.42.3/control.html
+```
+
 Recommended DHO804D bring-up uses USB/VISA first, because the LAN path may not
 be reachable until static settings are applied:
 
