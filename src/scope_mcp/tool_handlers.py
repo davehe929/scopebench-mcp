@@ -15,6 +15,7 @@ from scope_mcp.capture import (
     write_webcontrol_input_report,
 )
 from scope_mcp.drivers.rigol_dho import (
+    arm_single_and_wait,
     autoscale,
     capture_screen_image,
     configure_acquisition,
@@ -29,6 +30,7 @@ from scope_mcp.drivers.rigol_dho import (
     read_memory_waveform,
     read_screen_waveform,
     read_status,
+    validate_single_wait_options,
 )
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
@@ -786,6 +788,193 @@ def scope_control(
     return result
 
 
+def scope_capture_single(
+    *,
+    channel: int = 1,
+    points: int = 1000,
+    trigger_timeout_s: float = 10.0,
+    poll_interval_s: float = 0.1,
+    run_after_capture: bool = False,
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    include_screenshot: bool = True,
+    screenshot_method: str = "auto",
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+    monotonic: Callable[[], float] | None = None,
+    sleep: Callable[[float], None] | None = None,
+) -> dict:
+    if points <= 0:
+        raise ValueError("points must be positive.")
+    if points > 100_000:
+        raise ValueError("single capture is limited to 100000 screen points.")
+    if (
+        isinstance(trigger_timeout_s, bool)
+        or not isinstance(trigger_timeout_s, (int, float))
+        or not 0.1 <= trigger_timeout_s <= 300
+    ):
+        raise ValueError(
+            "trigger_timeout_s must be between 0.1 and 300 seconds."
+        )
+    validate_single_wait_options(trigger_timeout_s, poll_interval_s)
+    if not isinstance(run_after_capture, bool):
+        raise ValueError("run_after_capture must be a boolean.")
+
+    monotonic_fn = monotonic or time.monotonic
+    sleep_fn = sleep or time.sleep
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        idn_raw = identify(scope)
+        instrument = parse_idn(idn_raw)
+        _validate_serial(serial, instrument)
+        status_before = read_status(scope, channel)
+        wait_result = arm_single_and_wait(
+            scope,
+            timeout_s=trigger_timeout_s,
+            poll_interval_s=poll_interval_s,
+            monotonic=monotonic_fn,
+            sleep=sleep_fn,
+        )
+        if wait_result.timed_out:
+            sleep_fn(0.2)
+        status = read_status(scope, channel)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+
+        if not wait_result.triggered:
+            return {
+                "transport": transport,
+                "resource": resolved_resource,
+                "instrument": instrument,
+                "channel": channel,
+                **asdict(wait_result),
+                "trigger_timeout_s": trigger_timeout_s,
+                "poll_interval_s": poll_interval_s,
+                "status_before": status_before,
+                "status": status,
+                "run_after_capture_requested": run_after_capture,
+                "run_after_capture": False,
+                "note": (
+                    "Single acquisition timed out. The tool sent STOP and "
+                    "did not capture waveform data or restore RUN."
+                ),
+            }
+
+        waveform = None
+        screen_image = None
+        resolved_screenshot_method = None
+        screenshot_error = None
+        capture_error = None
+        try:
+            waveform = read_screen_waveform(scope, channel, points)
+            if include_screenshot:
+                try:
+                    screen_image, resolved_screenshot_method = capture_screen_image(
+                        scope,
+                        method=screenshot_method,
+                    )
+                except Exception as exc:
+                    screenshot_error = str(exc)
+        except Exception as exc:
+            capture_error = exc
+
+        status_after_restore = None
+        restore_error = None
+        if run_after_capture:
+            try:
+                status_after_restore = _restore_run_and_read_status(
+                    scope,
+                    channel=channel,
+                    monotonic=monotonic_fn,
+                    sleep=sleep_fn,
+                )
+            except Exception as exc:
+                restore_error = str(exc)
+
+        if capture_error is not None:
+            if restore_error:
+                raise RuntimeError(
+                    "Single capture failed and RUN restoration also failed: "
+                    f"{restore_error}"
+                ) from capture_error
+            raise capture_error
+
+    if waveform is None:
+        raise RuntimeError("Single capture completed without waveform data.")
+
+    wait_metadata = asdict(wait_result)
+    operation = {
+        "type": "single_trigger_capture",
+        **wait_metadata,
+        "trigger_timeout_s": trigger_timeout_s,
+        "poll_interval_s": poll_interval_s,
+        "status_before": status_before,
+        "run_after_capture_requested": run_after_capture,
+        "status_after_restore": status_after_restore,
+        "restore_error": restore_error,
+    }
+    report = write_capture_report(
+        Path(captures_dir),
+        waveform,
+        capture_name=capture_name,
+        instrument=instrument,
+        status=status,
+        screen_image=screen_image,
+        screen_image_format="png",
+        screenshot_method=resolved_screenshot_method,
+        operation=operation,
+    )
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "instrument": instrument,
+        "channel": channel,
+        **wait_metadata,
+        "trigger_timeout_s": trigger_timeout_s,
+        "poll_interval_s": poll_interval_s,
+        "points": report.points,
+        "time_span_s": report.time_span_s,
+        "x_increment_s": report.x_increment_s,
+        "summary": report.summary,
+        "status_before": status_before,
+        "status": status,
+        "run_after_capture_requested": run_after_capture,
+        "run_after_capture": (
+            run_after_capture
+            and restore_error is None
+            and status_after_restore is not None
+            and status_after_restore.get("trigger_status") != "STOP"
+        ),
+        "files": asdict(report.files),
+        "note": (
+            "Single acquisition reached STOP and screen waveform evidence "
+            "was saved. The scope remains stopped unless run_after_capture "
+            "was explicitly requested."
+        ),
+    }
+    if resolved_screenshot_method:
+        result["screenshot_method"] = resolved_screenshot_method
+    if screenshot_error:
+        result["screenshot_error"] = screenshot_error
+    if status_after_restore is not None:
+        result["status_after_restore"] = status_after_restore
+    if restore_error:
+        result["restore_error"] = restore_error
+    return result
+
+
 def scope_acquire_screen(
     *,
     channel: int = 1,
@@ -992,6 +1181,35 @@ def scope_screenshot(
         "screenshot_method": resolved_screenshot_method,
         "files": files,
     }
+
+
+def _restore_run_and_read_status(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    monotonic: Callable[[], float],
+    sleep: Callable[[float], None],
+    timeout_s: float = 5.0,
+    poll_interval_s: float = 0.2,
+) -> dict[str, str]:
+    control_acquisition(scope, "run")
+    started_at = monotonic()
+    last_status = ""
+    active_statuses = {"TD", "WAIT", "RUN", "AUTO"}
+    while True:
+        with scope.locked():
+            last_status = scope.query(":TRIGger:STATus?").strip().upper()
+        if last_status in active_statuses:
+            status = read_status(scope, channel)
+            if status.get("trigger_status", "").strip().upper() in active_statuses:
+                return status
+        elapsed_s = max(0.0, monotonic() - started_at)
+        if elapsed_s >= timeout_s:
+            raise RuntimeError(
+                "RUN restoration did not leave STOP within "
+                f"{timeout_s:g} seconds; last status was {last_status!r}."
+            )
+        sleep(min(poll_interval_s, timeout_s - elapsed_s))
 
 
 @contextmanager

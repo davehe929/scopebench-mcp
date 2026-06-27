@@ -2,8 +2,8 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
-| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Port `5025` refused connections on the tested unit. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Single-trigger waveform plus screenshot evidence is verified. Port `5025` refused connections on the tested unit. |
 | RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
@@ -17,6 +17,30 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 ```
 
 ## Validation Log
+
+### 2026-06-27 - DHO804D USB/LAN Single-Trigger Capture Smoke Test
+
+Validated `scope_capture_single` against the same DHO804D over USB/VISA and
+raw LAN TCP SCPI. Both transports reported `SING` sweep mode and observed:
+
+```text
+WAIT -> STOP
+triggered: true
+timed_out: false
+points: 1000
+run_after_capture: true
+status_after_restore.trigger_status: TD
+```
+
+Each successful run saved `metadata.json`, `waveform.csv`, `preview.png`, and
+a valid `1024 x 600` `screen.png`. USB measured approximately `0.3038 Vpp`; LAN
+measured approximately `0.3021 Vpp` on the same CH1 square wave.
+
+The first LAN run exposed a stream-boundary bug: the preceding screen-waveform
+block left its newline in the TCP stream, so screenshot parsing began with
+`\n#` and later SCPI reads received image bytes. Binary waveform and screenshot
+callers now consume optional block terminators, TCP parsing tolerates leading
+CR/LF, and the repeated LAN run completed with clean RUN readback.
 
 ### 2026-06-27 - DHO804D LAN WebControl W1 Smoke Test
 
@@ -570,4 +594,3 @@ Observed behavior:
   supports a short `wait_s` delay before readback.
 - `:SYSTem:ERRor?` returned `0,"No error"` after the smoke test.
 - The instrument responded to `*IDN?` after the smoke test.
-

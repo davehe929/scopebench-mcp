@@ -232,4 +232,19 @@ explicitly confirmed `click`, touchscreen `tap`, or bounded `drag` with
 before/after evidence. DHO804D smoke testing opened and closed the Display menu,
 changed waveform brightness from 50% to 66%, and restored it to 50%.
 
+### Bounded Single-Trigger Capture
 
+Add one semantic operation for event capture rather than requiring an agent to
+compose `scope_control(single)`, status polling, waveform capture, screenshot,
+and RUN restoration itself.
+
+- Arm `:SINGle` and verify single sweep mode.
+- Poll documented trigger states with bounded timeout.
+- Save waveform and optional screen evidence only after the acquisition stops.
+- Leave STOP on timeout and do not return stale waveform evidence.
+- Restore RUN only when explicitly requested and verify non-STOP readback.
+- Preserve USB/LAN parity, including consecutive binary-block boundaries.
+
+Current status: fake/no-hardware tests, implementation, USB/VISA smoke, and LAN
+TCP SCPI smoke are complete on DHO804D. Documentation is complete in the task
+commit.

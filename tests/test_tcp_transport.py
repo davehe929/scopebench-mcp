@@ -97,6 +97,17 @@ class TCPTransportTests(unittest.TestCase):
                 b"abcd",
             )
 
+    def test_read_binary_block_tolerates_a_leading_newline(self) -> None:
+        def handler(conn: socket.socket) -> None:
+            conn.sendall(b"\n#14abcd\n")
+
+        host, port = run_one_shot_server(handler)
+        with TCPTransport(host, port, timeout_s=1.0) as transport:
+            self.assertEqual(
+                transport.read_binary_block(consume_terminator=True),
+                b"abcd",
+            )
+
     def test_read_binary_block_does_not_wait_full_timeout_for_missing_terminator(self) -> None:
         def handler(conn: socket.socket) -> None:
             conn.sendall(b"#14abcd")

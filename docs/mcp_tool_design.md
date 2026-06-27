@@ -350,6 +350,34 @@ afterward. The delay helps avoid stale readback immediately after `:RUN` on
 the tested DHO804D. It is useful before memory capture, after a stopped
 capture, or when the user wants a known acquisition state.
 
+### `scope_capture_single`
+
+Arm one acquisition, wait for a real trigger transition, and save bounded
+screen evidence.
+
+Inputs:
+
+- channel
+- points: screen waveform point count, default `1000`, maximum `100000`
+- trigger_timeout_s: bounded wait, `0.1` to `300` seconds
+- poll_interval_s: trigger-status polling interval, `0.01` to `5` seconds
+- run_after_capture: explicitly restore continuous acquisition after success
+- captures_dir and optional capture_name
+- include_screenshot and screenshot_method
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+The state machine sends `:SINGle`, verifies `:TRIGger:SWEep?` reports `SING`,
+and polls documented `:TRIGger:STATus?` values. It must observe an active state
+such as `WAIT` before accepting `STOP`, except that a stable immediate STOP is
+accepted after a short confirmation window for very fast events. On success it
+saves waveform evidence while stopped. On timeout it sends `:STOP`, saves no
+waveform, and leaves the scope stopped. `run_after_capture=True` is honored only
+after successful evidence capture and must produce a verified non-STOP readback.
+
+The response includes the status timeline, elapsed time, sweep-mode readback,
+timeout outcome, capture status, optional restore status, concise waveform
+summary, and evidence paths. Large arrays remain in files.
+
 ## Response Shape
 
 Prefer structured JSON like:
@@ -382,4 +410,3 @@ Prefer structured JSON like:
   "screenshot_method": "display_png"
 }
 ```
-

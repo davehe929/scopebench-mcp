@@ -43,6 +43,7 @@ def write_capture_report(
     screen_image: bytes | None = None,
     screen_image_format: str = "png",
     screenshot_method: str | None = None,
+    operation: dict | None = None,
 ) -> CaptureReport:
     directory = root / (capture_name or default_capture_name(waveform))
     directory.mkdir(parents=True, exist_ok=True)
@@ -97,6 +98,8 @@ def write_capture_report(
             "method": screenshot_method or "",
             "path": screen_image_path,
         }
+    if operation is not None:
+        metadata["operation"] = operation
     metadata_path.write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

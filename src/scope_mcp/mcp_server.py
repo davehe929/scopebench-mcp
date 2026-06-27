@@ -377,6 +377,44 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_capture_single(
+        channel: int = 1,
+        points: int = 1000,
+        trigger_timeout_s: float = 10.0,
+        poll_interval_s: float = 0.1,
+        run_after_capture: bool = False,
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+        include_screenshot: bool = True,
+        screenshot_method: str = "auto",
+    ) -> dict:
+        """Arm SINGLE, wait for trigger, and save bounded screen evidence."""
+
+        return tool_handlers.scope_capture_single(
+            channel=channel,
+            points=points,
+            trigger_timeout_s=trigger_timeout_s,
+            poll_interval_s=poll_interval_s,
+            run_after_capture=run_after_capture,
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+            include_screenshot=include_screenshot,
+            screenshot_method=screenshot_method,
+        )
+
+    @mcp.tool()
     def scope_acquire_screen(
         channel: int = 1,
         points: int = 1000,

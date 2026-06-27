@@ -4,7 +4,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 ## Current Branch
 
-- Working branch: `feature/driver-transport-split`
+- Working branch: `codex/single-shot-capture`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
 
 ## Implemented
@@ -34,6 +34,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_lan_static`
   - `scope_autoscale`
   - `scope_control`
+  - `scope_capture_single`
   - `scope_acquire_screen`
   - `scope_acquire_memory`
   - `scope_screenshot`
@@ -105,6 +106,19 @@ This file records the current state of the `scope-mcp` implementation so future 
     after `:RUN` can briefly return the previous `STOP` state.
   - USB/VISA hardware smoke test passed for `run` and `stop` on DHO804D serial
     `DHO8N282100201`; `single` is covered by fake/no-hardware tests.
+- `scope_capture_single` local implementation:
+  - Arms `:SINGle`, verifies `SING` sweep mode, and polls documented trigger
+    states with bounded timeout and a structured transition timeline.
+  - Saves bounded screen waveform and optional PNG evidence only after STOP.
+  - Timeout sends `:STOP`, saves no waveform, and leaves the instrument stopped.
+  - Successful capture leaves STOP by default; `run_after_capture=True`
+    explicitly restores RUN and verifies non-STOP readback.
+  - USB/VISA and LAN TCP SCPI hardware smoke passed on DHO804D serial
+    `DHO8N282100201`, both observing `WAIT -> STOP`, saving 1000 CH1 points plus
+    a valid screen PNG, and restoring RUN with `TD` readback.
+  - LAN smoke exposed and fixed a consecutive binary-block boundary issue:
+    screen waveform and screenshot reads now consume optional terminators, and
+    TCP binary-block parsing tolerates leading CR/LF.
 - `scope_configure_lan_static` local implementation:
   - Requires explicit `confirm_network_change=True` before changing network
     settings.
@@ -223,6 +237,7 @@ Current local status:
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
+- `scope_capture_single` fake/no-hardware tests, implementation, documentation, and USB/LAN hardware smoke tests: complete.
 - Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
 - Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`; WebControl W1 and W2 committed as `f8a3ab4` and `fe65d46`.
 

@@ -15,6 +15,7 @@ from scope_mcp.tool_handlers import (
     scope_acquire_memory,
     scope_acquire_screen,
     scope_autoscale,
+    scope_capture_single,
     scope_configure_acquisition,
     scope_configure_channel,
     scope_configure_lan_static,
@@ -34,6 +35,7 @@ def make_responses() -> dict[str, str]:
     return {
         "*IDN?": "RIGOL TECHNOLOGIES,DHO804D,SN123,00.01.05",
         ":TRIGger:STATus?": "RUN",
+        ":TRIGger:SWEep?": "SING",
         ":TRIGger:MODE?": "EDGE",
         ":TRIGger:EDGE:SOURce?": "CHAN1",
         ":TRIGger:EDGE:SLOPe?": "POS",
@@ -66,6 +68,17 @@ def make_responses() -> dict[str, str]:
         ":MEASure:ITEM? PDUTy,CHANnel1": "5.000000E+01",
         ":MEASure:ITEM? RTIMe,CHANnel1": "9.900000E+37",
     }
+
+
+class _FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
 
 
 class ToolHandlerTests(unittest.TestCase):
@@ -370,6 +383,166 @@ class ToolHandlerTests(unittest.TestCase):
                 action="run",
                 wait_s=-1,
                 transport_factory=lambda target: FakeTransport(make_responses()),
+            )
+
+    def test_scope_capture_single_waits_and_writes_evidence(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": ["RUN", "WAIT", "TD", "STOP", "STOP"],
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[
+                bytes([0, 1, 2, 3]),
+                b"\x89PNG\r\n\x1a\nsingle",
+            ],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = scope_capture_single(
+                channel=1,
+                points=4,
+                trigger_timeout_s=1,
+                poll_interval_s=0.1,
+                captures_dir=tmpdir,
+                capture_name="single_capture",
+                serial="SN123",
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+
+            metadata = json.loads(
+                Path(result["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+
+        self.assertTrue(result["triggered"])
+        self.assertFalse(result["timed_out"])
+        self.assertFalse(result["run_after_capture"])
+        self.assertEqual(result["points"], 4)
+        self.assertEqual(result["status"]["trigger_status"], "STOP")
+        self.assertNotIn(":RUN", transport.commands)
+        self.assertLess(
+            transport.commands.index(":SINGle"),
+            transport.commands.index(":WAVeform:DATA?"),
+        )
+        self.assertEqual(metadata["operation"]["type"], "single_trigger_capture")
+        self.assertTrue(metadata["operation"]["triggered"])
+        self.assertEqual(
+            [item["status"] for item in metadata["operation"]["state_transitions"]],
+            ["WAIT", "TD", "STOP"],
+        )
+
+    def test_scope_capture_single_timeout_stops_without_capture(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": ["RUN", "WAIT", "WAIT", "WAIT", "STOP"],
+        }
+        transport = FakeTransport(responses)
+        clock = _FakeClock()
+
+        result = scope_capture_single(
+            channel=1,
+            trigger_timeout_s=0.2,
+            poll_interval_s=0.1,
+            transport_factory=lambda target: transport,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        self.assertFalse(result["triggered"])
+        self.assertTrue(result["timed_out"])
+        self.assertTrue(result["timeout_stop_sent"])
+        self.assertEqual(result["status"]["trigger_status"], "STOP")
+        self.assertNotIn("files", result)
+        self.assertIn(":STOP", transport.commands)
+        self.assertNotIn(":WAVeform:DATA?", transport.commands)
+
+    def test_scope_capture_single_can_restore_run(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": [
+                "RUN",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "TD",
+                "TD",
+            ],
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[bytes([0, 1, 2, 3]), b"\x89PNG\r\n\x1a\nsingle"],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = scope_capture_single(
+                points=4,
+                run_after_capture=True,
+                captures_dir=tmpdir,
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+
+        self.assertTrue(result["triggered"])
+        self.assertTrue(result["run_after_capture"])
+        self.assertEqual(result["status_after_restore"]["trigger_status"], "TD")
+        self.assertGreater(
+            transport.commands.index(":RUN"),
+            transport.commands.index(":WAVeform:DATA?"),
+        )
+
+    def test_scope_capture_single_restores_run_after_capture_failure(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": [
+                "RUN",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "RUN",
+                "RUN",
+            ],
+        }
+        transport = FakeTransport(responses, binary_payload=b"")
+        clock = _FakeClock()
+
+        with self.assertRaisesRegex(Exception, "did not contain any points"):
+            scope_capture_single(
+                points=4,
+                run_after_capture=True,
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+
+        self.assertIn(":RUN", transport.commands)
+        self.assertGreater(
+            transport.commands.index(":RUN"),
+            transport.commands.index(":WAVeform:DATA?"),
+        )
+
+    def test_scope_capture_single_validates_before_opening_transport(self) -> None:
+        def fail_factory(target):
+            self.fail("transport should not open")
+
+        with self.assertRaisesRegex(ValueError, "trigger_timeout_s"):
+            scope_capture_single(
+                trigger_timeout_s=0,
+                transport_factory=fail_factory,
+            )
+        with self.assertRaisesRegex(ValueError, "poll_interval_s"):
+            scope_capture_single(
+                poll_interval_s=0,
+                transport_factory=fail_factory,
+            )
+        with self.assertRaisesRegex(ValueError, "100000"):
+            scope_capture_single(
+                points=100_001,
+                transport_factory=fail_factory,
             )
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:

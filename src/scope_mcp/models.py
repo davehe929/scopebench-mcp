@@ -37,3 +37,15 @@ class CaptureReport:
     x_increment_s: float
     summary: dict[str, float]
     files: CaptureFiles
+
+
+@dataclass
+class SingleTriggerWaitResult:
+    triggered: bool
+    timed_out: bool
+    elapsed_s: float
+    last_status: str
+    state_transitions: list[dict[str, object]]
+    timeout_stop_sent: bool
+    sweep_mode: str
+    observed_active_state: bool

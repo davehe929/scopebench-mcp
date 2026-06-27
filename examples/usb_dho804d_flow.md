@@ -74,7 +74,19 @@ Use this when you need an explicit RUN or STOP state.
 python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, serial='DHO8N282100201'))"
 ```
 
-## 7. Capture A Screen Image
+## 7. Capture One Triggered Event
+
+Use this when one event must be armed, awaited, and saved as evidence. This
+example explicitly restores continuous acquisition after the capture.
+
+```powershell
+python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, captures_dir='captures', capture_name='example_single_ch1', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+On timeout, the tool sends STOP, writes no waveform files, and leaves the scope
+stopped for inspection.
+
+## 8. Capture A Screen Image
 
 Use this when you only need visual state.
 
@@ -89,7 +101,7 @@ captures\example_screen_only\metadata.json
 captures\example_screen_only\screen.png
 ```
 
-## 8. Capture Screen Waveform Evidence
+## 9. Capture Screen Waveform Evidence
 
 Use this when you need data and summary statistics.
 
@@ -106,7 +118,7 @@ captures\example_ch1\preview.png
 captures\example_ch1\screen.png
 ```
 
-## 9. Optional Stopped Memory Capture
+## 10. Optional Stopped Memory Capture
 
 Use this only when screen waveform evidence is too coarse and stopping
 acquisition is acceptable.

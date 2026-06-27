@@ -6,7 +6,7 @@ from scope_mcp.transports.base import BaseTransport
 class FakeTransport(BaseTransport):
     def __init__(
         self,
-        responses: dict[str, str] | None = None,
+        responses: dict[str, str | list[str]] | None = None,
         binary_payload: bytes | list[bytes] = b"",
         resource: str = "FAKE::DHO804D::INSTR",
     ):
@@ -40,7 +40,16 @@ class FakeTransport(BaseTransport):
         self.commands.append(command)
         if command not in self.responses:
             raise KeyError(f"FakeTransport: unexpected query {command!r}")
-        return self.responses[command]
+        response = self.responses[command]
+        if isinstance(response, list):
+            if not response:
+                raise RuntimeError(
+                    f"FakeTransport: response sequence exhausted for {command!r}"
+                )
+            if len(response) == 1:
+                return response[0]
+            return response.pop(0)
+        return response
 
     def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         self.commands.append("<BINARY_BLOCK>")

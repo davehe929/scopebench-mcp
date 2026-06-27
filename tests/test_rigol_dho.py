@@ -16,6 +16,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_timebase,
     configure_trigger,
     control_acquisition,
+    arm_single_and_wait,
     identify,
     read_measurements,
     read_lan_status,
@@ -25,6 +26,17 @@ from scope_mcp.drivers.rigol_dho import (
     setup_basic,
 )
 from fakes import FakeTransport
+
+
+class _FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
 
 
 class FailingBinaryTransport(FakeTransport):
@@ -89,6 +101,7 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(waveform.vpp_v, 0.30000000000000004)
         self.assertIn(":WAVeform:DATA?", transport.commands)
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
+        self.assertEqual(transport.binary_reads, [True])
 
     def test_read_memory_waveform_requires_stop_state_by_default(self) -> None:
         transport = FakeTransport({":TRIGger:STATus?": "RUN"})
@@ -198,6 +211,102 @@ class RigolDhoDriverTests(unittest.TestCase):
         transport = FakeTransport({":SYSTem:ERRor?": '-100,"Command error"'})
         with self.assertRaisesRegex(Exception, "SCPI errors"):
             control_acquisition(transport, "run")
+
+    def test_arm_single_waits_for_stop_and_records_transitions(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":TRIGger:SWEep?": "SING",
+                ":TRIGger:STATus?": ["WAIT", "WAIT", "TD", "STOP"],
+            }
+        )
+        clock = _FakeClock()
+
+        result = arm_single_and_wait(
+            transport,
+            timeout_s=1.0,
+            poll_interval_s=0.1,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        self.assertTrue(result.triggered)
+        self.assertFalse(result.timed_out)
+        self.assertAlmostEqual(result.elapsed_s, 0.3)
+        self.assertEqual(
+            [item["status"] for item in result.state_transitions],
+            ["WAIT", "TD", "STOP"],
+        )
+        self.assertFalse(result.timeout_stop_sent)
+        self.assertEqual(result.sweep_mode, "SING")
+        self.assertTrue(result.observed_active_state)
+        self.assertEqual(transport.commands.count(":SINGle"), 1)
+
+    def test_arm_single_confirms_immediate_stop_without_active_state(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":TRIGger:SWEep?": "SING",
+                ":TRIGger:STATus?": ["STOP", "STOP", "STOP"],
+            }
+        )
+        clock = _FakeClock()
+
+        result = arm_single_and_wait(
+            transport,
+            timeout_s=1.0,
+            poll_interval_s=0.1,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        self.assertTrue(result.triggered)
+        self.assertFalse(result.observed_active_state)
+        self.assertAlmostEqual(result.elapsed_s, 0.2)
+        self.assertEqual(transport.commands.count(":TRIGger:STATus?"), 3)
+
+    def test_arm_single_stops_acquisition_on_timeout(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":TRIGger:SWEep?": "SING",
+                ":TRIGger:STATus?": ["WAIT", "WAIT", "WAIT"],
+            }
+        )
+        clock = _FakeClock()
+
+        result = arm_single_and_wait(
+            transport,
+            timeout_s=0.2,
+            poll_interval_s=0.1,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        self.assertFalse(result.triggered)
+        self.assertTrue(result.timed_out)
+        self.assertEqual(result.last_status, "WAIT")
+        self.assertTrue(result.timeout_stop_sent)
+        self.assertIn(":STOP", transport.commands)
+
+    def test_arm_single_rejects_unexpected_trigger_status(self) -> None:
+        transport = FakeTransport(
+            {
+                ":SYSTem:ERRor?": '0,"No error"',
+                ":TRIGger:SWEep?": "SING",
+                ":TRIGger:STATus?": "UNKNOWN",
+            }
+        )
+        with self.assertRaisesRegex(Exception, "Unexpected trigger status"):
+            arm_single_and_wait(transport)
+
+    def test_arm_single_validates_wait_options_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "timeout_s"):
+            arm_single_and_wait(transport, timeout_s=0, poll_interval_s=0.1)
+        with self.assertRaisesRegex(ValueError, "poll_interval_s"):
+            arm_single_and_wait(transport, timeout_s=1, poll_interval_s=0)
+        self.assertEqual(transport.commands, [])
 
     def test_autoscale_writes_command_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
@@ -324,6 +433,7 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(image, b"\x89PNG\r\n\x1a\nfake")
         self.assertEqual(method, "display_png")
         self.assertEqual(transport.commands, [":DISPlay:DATA? PNG", "<BINARY_BLOCK>"])
+        self.assertEqual(transport.binary_reads, [True])
 
     def test_capture_screen_image_falls_back_after_failure(self) -> None:
         transport = FailingBinaryTransport()

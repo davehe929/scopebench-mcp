@@ -5,8 +5,9 @@ from __future__ import annotations
 import ipaddress
 import statistics
 import time
+from typing import Callable
 
-from scope_mcp.models import Waveform
+from scope_mcp.models import SingleTriggerWaitResult, Waveform
 from scope_mcp.transports.base import BaseTransport
 
 
@@ -183,6 +184,97 @@ def configure_acquisition(
 def control_acquisition(scope: BaseTransport, action: str) -> None:
     command = _normalize_control_action(action)
     _write_checked(scope, [command])
+
+
+def validate_single_wait_options(
+    timeout_s: float,
+    poll_interval_s: float,
+) -> None:
+    if (
+        isinstance(timeout_s, bool)
+        or not isinstance(timeout_s, (int, float))
+        or not 0.1 <= timeout_s <= 300
+    ):
+        raise ValueError("timeout_s must be between 0.1 and 300 seconds.")
+    if (
+        isinstance(poll_interval_s, bool)
+        or not isinstance(poll_interval_s, (int, float))
+        or not 0.01 <= poll_interval_s <= 5
+    ):
+        raise ValueError("poll_interval_s must be between 0.01 and 5 seconds.")
+
+
+def arm_single_and_wait(
+    scope: BaseTransport,
+    *,
+    timeout_s: float = 10.0,
+    poll_interval_s: float = 0.1,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> SingleTriggerWaitResult:
+    """Arm SINGLE and wait for STOP, stopping acquisition on timeout."""
+
+    validate_single_wait_options(timeout_s, poll_interval_s)
+    control_acquisition(scope, "single")
+    with scope.locked():
+        sweep_mode = scope.query(":TRIGger:SWEep?").strip().upper()
+    if not sweep_mode.startswith("SING"):
+        raise RigolDhoError(
+            "SINGLE command did not produce SING trigger sweep readback; "
+            f"received {sweep_mode!r}."
+        )
+    started_at = monotonic()
+    transitions: list[dict[str, object]] = []
+    last_status = ""
+    observed_active_state = False
+    first_stop_at: float | None = None
+    valid_statuses = {"TD", "WAIT", "RUN", "AUTO", "STOP"}
+
+    while True:
+        with scope.locked():
+            status = scope.query(":TRIGger:STATus?").strip().upper()
+        elapsed_s = max(0.0, monotonic() - started_at)
+        if status not in valid_statuses:
+            raise RigolDhoError(
+                f"Unexpected trigger status while waiting for SINGLE: {status!r}."
+            )
+        if status != last_status:
+            transitions.append({"status": status, "elapsed_s": elapsed_s})
+            last_status = status
+        if status == "STOP":
+            if first_stop_at is None:
+                first_stop_at = elapsed_s
+            stop_confirmation_s = min(0.2, timeout_s)
+            if (
+                observed_active_state
+                or elapsed_s - first_stop_at >= stop_confirmation_s
+            ):
+                return SingleTriggerWaitResult(
+                    triggered=True,
+                    timed_out=False,
+                    elapsed_s=elapsed_s,
+                    last_status=status,
+                    state_transitions=transitions,
+                    timeout_stop_sent=False,
+                    sweep_mode=sweep_mode,
+                    observed_active_state=observed_active_state,
+                )
+        else:
+            observed_active_state = True
+            first_stop_at = None
+        if elapsed_s >= timeout_s:
+            control_acquisition(scope, "stop")
+            return SingleTriggerWaitResult(
+                triggered=False,
+                timed_out=True,
+                elapsed_s=elapsed_s,
+                last_status=status,
+                state_transitions=transitions,
+                timeout_stop_sent=True,
+                sweep_mode=sweep_mode,
+                observed_active_state=observed_active_state,
+            )
+        sleep(min(poll_interval_s, timeout_s - elapsed_s))
 
 
 def autoscale(scope: BaseTransport, *, wait_s: float = 3.0) -> None:
@@ -436,7 +528,7 @@ def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Wav
         preamble = scope.query(":WAVeform:PREamble?")
 
         scope.write(":WAVeform:DATA?\n")
-        payload = scope.read_binary_block()
+        payload = scope.read_binary_block(consume_terminator=True)
 
     return _waveform_from_byte_payload(scope, channel, preamble, payload)
 
@@ -545,14 +637,14 @@ def capture_screen_image(scope: BaseTransport, method: str = "auto") -> tuple[by
             with scope.locked():
                 if candidate == "display_png":
                     scope.write(":DISPlay:DATA? PNG\n")
-                    return scope.read_binary_block(), candidate
+                    return scope.read_binary_block(consume_terminator=True), candidate
                 if candidate == "display":
                     scope.write(":DISPlay:DATA?\n")
-                    return scope.read_binary_block(), candidate
+                    return scope.read_binary_block(consume_terminator=True), candidate
                 if candidate == "save_image_png":
                     scope.write(":SAVE:IMAGe:FORMat PNG\n")
                     scope.write(":SAVE:IMAGe:DATA?\n")
-                    return scope.read_binary_block(), candidate
+                    return scope.read_binary_block(consume_terminator=True), candidate
         except Exception as exc:
             errors.append(f"{candidate}: {exc}")
     raise RigolDhoError("Screen image capture failed: " + "; ".join(errors))

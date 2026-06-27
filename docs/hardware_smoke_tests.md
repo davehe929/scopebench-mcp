@@ -114,6 +114,18 @@ python -c "from scope_mcp.tool_handlers import scope_control; print(scope_contro
 The `run` result should read back a non-STOP trigger state such as `TD`, `RUN`,
 or `AUTO`; the `stop` result should read back `trigger_status: STOP`.
 
+MCP handler single-trigger capture smoke test:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+Expected behavior is an active trigger state followed by `STOP`, saved waveform
+and screen evidence, then a non-STOP `status_after_restore`. Do not deliberately
+force a timeout on hardware unless the operator has approved leaving the scope
+stopped. Timeout behavior is covered by fake/no-hardware tests.
+
 MCP handler stopped memory smoke test:
 
 Only run this after the human operator confirms that stopping acquisition is
@@ -300,6 +312,7 @@ python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(s
 python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope='positive', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
 python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(channel=1, acquisition_type='normal', memory_depth='AUTO', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
 python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_lan_single_ch1', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201', screenshot_method='display_png'))"
 ```
 
 Optional LAN stopped-memory smoke test:
@@ -311,3 +324,11 @@ python -c "from scope_mcp.tool_handlers import scope_acquire_memory, scope_contr
 
 The memory smoke test intentionally stops acquisition and should restore RUN
 afterward.
+
+The 2026-06-27 DHO804D SINGLE smoke passed over USB/VISA and LAN TCP SCPI.
+Both paths observed `WAIT -> STOP`, saved 1000 CH1 points plus valid PNG
+evidence, and restored RUN with `TD` readback. The first LAN attempt exposed a
+trailing-newline boundary between consecutive waveform and screenshot binary
+blocks. Screen waveform and screenshot readers now consume their optional
+terminators, and the repeated LAN capture passed without contaminating the
+following SCPI query.

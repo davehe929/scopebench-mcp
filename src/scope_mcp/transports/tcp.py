@@ -93,7 +93,10 @@ class TCPTransport(BaseTransport):
 
     def read_binary_block(self, consume_terminator: bool = False) -> bytes:
         with self.locked():
-            first = self._read_exact(2)
+            first_byte = self._read_exact(1)
+            while first_byte in (b"\r", b"\n"):
+                first_byte = self._read_exact(1)
+            first = first_byte + self._read_exact(1)
             if not first.startswith(b"#"):
                 return first + self.read()
 
