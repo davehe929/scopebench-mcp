@@ -743,3 +743,35 @@ Observed behavior:
   supports a short `wait_s` delay before readback.
 - `:SYSTem:ERRor?` returned `0,"No error"` after the smoke test.
 - The instrument responded to `*IDN?` after the smoke test.
+
+### 2026-06-28 - DHO804D Chunked Deep-Memory USB/LAN Parity
+
+Validated the v0.3.0 chunked `scope_acquire_memory` path against DHO804D serial
+`DHO8N282100201`, firmware `00.01.05`, over both USB/VISA and router LAN TCP
+SCPI port 5555.
+
+The scope was temporarily changed from its original 10k record depth to 1M,
+allowed to acquire, and then stopped for a 250k-point CH1 RAW read. Both
+transports returned the same structural evidence:
+
+```text
+available_points: 1000000
+points: 250000
+chunks_completed: 3
+chunk ranges: 1..100000, 100001..200000, 200001..250000
+x_increment_s: 3.2e-09
+time_span_s: 0.0007999968
+CSV lines: 250001
+metadata complete: true
+preview PNG: valid
+```
+
+USB completed in about 2.30 seconds and LAN in about 2.28 seconds. Every chunk
+verified STOP before and after the binary transfer and checked the SCPI error
+queue. The tests did not request a screenshot and USB/VISA never read beyond a
+binary block's declared payload. The original 10k depth and RUN state were
+restored; final trigger readback was `TD`.
+
+This validates the 250k three-chunk workflow on the tested model and
+transports. The public hard cap remains 1M points; larger captures are not yet
+claimed as verified.

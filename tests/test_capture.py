@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import json
 
 from scope_mcp.capture import (
+    ChunkedMemoryCaptureError,
     render_waveform_preview_png,
     write_capture_report,
+    write_chunked_memory_capture_report,
     write_multichannel_capture_report,
     write_screenshot_report,
     write_waveform_csv,
@@ -163,6 +165,74 @@ class CaptureTests(unittest.TestCase):
                 Path(report["files"]["screen_image"]).read_bytes(),
                 b"\x89PNG\r\n\x1a\nfake",
             )
+
+    def test_write_chunked_memory_capture_report_streams_complete_evidence(self) -> None:
+        first = make_waveform()
+        first.raw = [0, 1, 2]
+        first.volts = [0.0, 0.1, 0.2]
+        second = make_waveform()
+        second.raw = [3, 4]
+        second.volts = [0.3, 0.4]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report = write_chunked_memory_capture_report(
+                Path(tmpdir),
+                [(5, first), (8, second)],
+                expected_start=5,
+                expected_points=5,
+                available_points=100,
+                chunk_points=3,
+                max_capture_bytes=2_000_000,
+                capture_name="deep_capture",
+                instrument={"model": "DHO804D", "serial": "SN"},
+                status={"trigger_status": "STOP"},
+            )
+
+            metadata = json.loads(
+                Path(report["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+            csv_lines = Path(report["files"]["waveform_csv"]).read_text(
+                encoding="utf-8"
+            ).splitlines()
+            preview_bytes = Path(report["files"]["preview_image"]).read_bytes()
+
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["points"], 5)
+        self.assertEqual(report["chunks_completed"], 2)
+        self.assertEqual(report["summary"]["vpp_v"], 0.4)
+        self.assertEqual(metadata["capture_type"], "chunked_memory_waveform")
+        self.assertTrue(metadata["progress"]["complete"])
+        self.assertEqual(metadata["progress"]["points_written"], 5)
+        self.assertEqual(metadata["chunks"][0]["start"], 5)
+        self.assertEqual(metadata["chunks"][1]["stop"], 9)
+        self.assertEqual(len(csv_lines), 6)
+        self.assertEqual(csv_lines[1].split(",")[:3], ["0", "0", "0"])
+        self.assertTrue(preview_bytes.startswith(b"\x89PNG"))
+
+    def test_write_chunked_memory_capture_report_records_partial_failure(self) -> None:
+        def failing_chunks():
+            yield 1, make_waveform()
+            raise RuntimeError("simulated chunk failure")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            metadata_path = Path(tmpdir) / "partial_capture" / "metadata.json"
+            with self.assertRaisesRegex(ChunkedMemoryCaptureError, "partial evidence"):
+                write_chunked_memory_capture_report(
+                    Path(tmpdir),
+                    failing_chunks(),
+                    expected_start=1,
+                    expected_points=8,
+                    available_points=100,
+                    chunk_points=4,
+                    max_capture_bytes=2_000_000,
+                    capture_name="partial_capture",
+                )
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+
+        self.assertFalse(metadata["progress"]["complete"])
+        self.assertEqual(metadata["progress"]["points_written"], 4)
+        self.assertEqual(metadata["progress"]["chunks_completed"], 1)
+        self.assertIn("simulated chunk failure", metadata["progress"]["error"])
 
 
 if __name__ == "__main__":

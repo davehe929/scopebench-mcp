@@ -19,10 +19,12 @@ from scope_mcp.drivers.rigol_dho import (
     control_acquisition,
     arm_single_and_wait,
     identify,
+    prepare_memory_waveform_capture,
     read_measurements,
     read_timing_measurements,
     read_lan_status,
     read_memory_waveform,
+    read_memory_waveform_chunk,
     read_screen_waveform,
     read_status,
     setup_basic,
@@ -147,6 +149,75 @@ class RigolDhoDriverTests(unittest.TestCase):
             ],
         )
         self.assertEqual(transport.binary_reads, [False])
+
+    def test_prepare_memory_waveform_capture_queries_actual_depth(self) -> None:
+        transport = FakeTransport(
+            responses={
+                ":TRIGger:STATus?": "STOP",
+                ":ACQuire:MDEPth?": "1.000E+6",
+                ":SYSTem:ERRor?": '0,"No error"',
+            }
+        )
+
+        available_points = prepare_memory_waveform_capture(
+            transport,
+            channel=2,
+        )
+
+        self.assertEqual(available_points, 1_000_000)
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":TRIGger:STATus?",
+                ":WAVeform:SOURce CHANnel2",
+                ":WAVeform:MODE RAW",
+                ":WAVeform:FORMat BYTE",
+                ":ACQuire:MDEPth?",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_read_memory_waveform_chunk_verifies_stop_and_exact_payload(self) -> None:
+        transport = FakeTransport(
+            responses={
+                ":TRIGger:STATus?": ["STOP", "STOP"],
+                ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
+                ":SYSTem:ERRor?": '0,"No error"',
+            },
+            binary_payload=bytes([10, 20, 30, 40]),
+        )
+
+        waveform = read_memory_waveform_chunk(
+            transport,
+            channel=1,
+            start=100_001,
+            points=4,
+        )
+
+        self.assertEqual(waveform.raw, [10, 20, 30, 40])
+        self.assertEqual(transport.binary_reads, [False])
+        self.assertIn(":WAVeform:STARt 100001", transport.commands)
+        self.assertIn(":WAVeform:STOP 100004", transport.commands)
+        self.assertEqual(transport.commands.count(":TRIGger:STATus?"), 2)
+
+    def test_read_memory_waveform_chunk_rejects_payload_length_mismatch(self) -> None:
+        transport = FakeTransport(
+            responses={
+                ":TRIGger:STATus?": ["STOP", "STOP"],
+                ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
+                ":SYSTem:ERRor?": '0,"No error"',
+            },
+            binary_payload=bytes([10, 20, 30]),
+        )
+
+        with self.assertRaisesRegex(Exception, "payload length"):
+            read_memory_waveform_chunk(
+                transport,
+                channel=1,
+                start=1,
+                points=4,
+            )
 
     def test_configure_channel_writes_commands_and_checks_errors(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})

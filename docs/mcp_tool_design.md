@@ -229,12 +229,17 @@ driver.
 Read bounded stopped memory waveform data. This saves to file and returns
 summary only. Do not emit large sample arrays in the tool response.
 
-Current MVP inputs:
+Inputs:
 
 - channel
 - start: 1-based waveform start point, default 1
 - points: requested point count, default 10000
 - max_points: caller-visible soft cap, default 100000, hard capped at 1000000
+- chunk_points: maximum points in each binary transfer, default 100000
+- max_duration_s: wall-clock limit for the complete multi-chunk operation,
+  default 60 seconds
+- max_capture_bytes: conservative disk-use budget for CSV, preview, and
+  metadata, default 128 MiB
 - stop_before_capture: default false. If false, the tool fails unless the
   instrument is already in STOP state. If true, it explicitly sends `:STOP`
   before RAW memory capture.
@@ -251,8 +256,17 @@ DHO804D LAN TCP path can leave a newline after `:WAVeform:DATA?`, so
 `TCPTransport` consumes optional socket framing after every definite block.
 `VisaTransport` deliberately does not read past the payload.
 
-Future versions may add chunk progress reporting and larger multi-chunk memory
-captures once timeout and UX behavior are validated.
+The handler queries `:ACQuire:MDEPth?`, rejects ranges outside the available
+record, and divides the requested range into contiguous `STARt`/`STOP` windows.
+Every chunk must return the exact requested point count, retain a common X
+increment, and leave the instrument in STOP. CSV rows are written as chunks
+arrive; summary values and the preview envelope are computed without retaining
+the complete waveform in memory. `metadata.json` is updated after every chunk
+and records `complete: false` plus the preserved progress if a later chunk
+fails or the operation deadline expires.
+
+The public hard cap remains 1M points until USB/VISA and LAN parity are
+validated. Larger DHO800 record depths are not yet a public support claim.
 
 ### `scope_screenshot`
 

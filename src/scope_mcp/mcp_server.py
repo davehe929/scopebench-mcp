@@ -516,6 +516,9 @@ def create_server():
         start: int = 1,
         points: int = 10_000,
         max_points: int = 100_000,
+        chunk_points: int = 100_000,
+        max_duration_s: float = 60.0,
+        max_capture_bytes: int = 134_217_728,
         stop_before_capture: bool = False,
         captures_dir: str = "captures",
         capture_name: str | None = None,
@@ -526,13 +529,16 @@ def create_server():
         port: int = 5555,
         timeout_ms: int = 15000,
     ) -> dict:
-        """Acquire a bounded RAW memory waveform and save capture evidence files."""
+        """Acquire stopped RAW memory in bounded chunks and save evidence files."""
 
         return tool_handlers.scope_acquire_memory(
             channel=channel,
             start=start,
             points=points,
             max_points=max_points,
+            chunk_points=chunk_points,
+            max_duration_s=max_duration_s,
+            max_capture_bytes=max_capture_bytes,
             stop_before_capture=stop_before_capture,
             captures_dir=captures_dir,
             capture_name=capture_name,

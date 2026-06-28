@@ -883,6 +883,7 @@ class ToolHandlerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             responses = make_responses() | {
                 ":TRIGger:STATus?": "STOP",
+                ":ACQuire:MDEPth?": "1.000E+3",
                 ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
             }
             transport = FakeTransport(
@@ -902,6 +903,9 @@ class ToolHandlerTests(unittest.TestCase):
             self.assertEqual(result["start"], 5)
             self.assertEqual(result["stop"], 8)
             self.assertEqual(result["points"], 4)
+            self.assertEqual(result["available_points"], 1000)
+            self.assertEqual(result["chunks_completed"], 1)
+            self.assertTrue(result["complete"])
             self.assertNotIn("raw", result)
             self.assertNotIn("volts", result)
             self.assertIn(":WAVeform:MODE RAW", transport.commands)
@@ -917,6 +921,108 @@ class ToolHandlerTests(unittest.TestCase):
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertEqual(metadata["instrument"]["serial"], "SN123")
             self.assertEqual(metadata["waveform"]["points"], 4)
+
+    def test_scope_acquire_memory_reads_multiple_bounded_chunks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            responses = make_responses() | {
+                ":TRIGger:STATus?": "STOP",
+                ":ACQuire:MDEPth?": "1.000E+3",
+                ":WAVeform:PREamble?": [
+                    "0,2,3,1,0.000001,0,0,0.02,0,0",
+                    "0,2,2,1,0.000001,0,0,0.02,0,0",
+                ],
+            }
+            transport = FakeTransport(
+                responses,
+                binary_payload=[bytes([10, 20, 30]), bytes([40, 50])],
+            )
+
+            result = scope_acquire_memory(
+                channel=1,
+                start=5,
+                points=5,
+                chunk_points=3,
+                max_capture_bytes=2_000_000,
+                captures_dir=tmpdir,
+                capture_name="chunked_memory",
+                serial="SN123",
+                transport_factory=lambda target: transport,
+            )
+
+            metadata = json.loads(
+                Path(result["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+
+        self.assertEqual(result["start"], 5)
+        self.assertEqual(result["stop"], 9)
+        self.assertEqual(result["points"], 5)
+        self.assertEqual(result["chunks_completed"], 2)
+        self.assertEqual(transport.commands.count(":WAVeform:DATA?"), 2)
+        self.assertIn(":WAVeform:STARt 5", transport.commands)
+        self.assertIn(":WAVeform:STOP 7", transport.commands)
+        self.assertIn(":WAVeform:STARt 8", transport.commands)
+        self.assertIn(":WAVeform:STOP 9", transport.commands)
+        self.assertEqual(metadata["limits"]["chunk_points"], 3)
+        self.assertTrue(metadata["progress"]["complete"])
+
+    def test_scope_acquire_memory_rejects_range_beyond_available_depth(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": "STOP",
+            ":ACQuire:MDEPth?": "1.000E+2",
+        }
+        transport = FakeTransport(responses)
+
+        with self.assertRaisesRegex(ValueError, "available memory depth"):
+            scope_acquire_memory(
+                start=90,
+                points=20,
+                transport_factory=lambda target: transport,
+            )
+
+        self.assertNotIn(":WAVeform:DATA?", transport.commands)
+
+    def test_scope_acquire_memory_preserves_progress_when_duration_expires(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": "STOP",
+            ":ACQuire:MDEPth?": "1.000E+3",
+            ":WAVeform:PREamble?": "0,2,4,1,0.000001,0,0,0.02,0,0",
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[bytes([10, 20, 30, 40])],
+        )
+        clock_values = iter([0.0, 0.0, 0.0, 2.0])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            metadata_path = Path(tmpdir) / "timed_capture" / "metadata.json"
+            with self.assertRaisesRegex(RuntimeError, "partial evidence"):
+                scope_acquire_memory(
+                    points=8,
+                    chunk_points=4,
+                    max_duration_s=1.0,
+                    max_capture_bytes=2_000_000,
+                    captures_dir=tmpdir,
+                    capture_name="timed_capture",
+                    transport_factory=lambda target: transport,
+                    monotonic=lambda: next(clock_values),
+                )
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+
+        self.assertFalse(metadata["progress"]["complete"])
+        self.assertEqual(metadata["progress"]["points_written"], 4)
+        self.assertEqual(metadata["progress"]["chunks_completed"], 1)
+        self.assertIn("max_duration_s=1", metadata["progress"]["error"])
+
+    def test_scope_acquire_memory_rejects_disk_budget_before_open(self) -> None:
+        def fail_factory(target):
+            self.fail("transport should not open")
+
+        with self.assertRaisesRegex(ValueError, "max_capture_bytes"):
+            scope_acquire_memory(
+                points=10,
+                max_capture_bytes=1_000,
+                transport_factory=fail_factory,
+            )
 
     def test_scope_acquire_memory_rejects_large_requests(self) -> None:
         with self.assertRaisesRegex(ValueError, "above max_points"):

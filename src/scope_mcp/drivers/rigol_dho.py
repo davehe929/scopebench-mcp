@@ -936,6 +936,129 @@ def read_memory_waveform(
     return _waveform_from_byte_payload(scope, channel, preamble, payload)
 
 
+def prepare_memory_waveform_capture(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    stop_before_capture: bool = False,
+) -> int:
+    """Prepare stopped RAW capture and return the instrument's record depth."""
+
+    _validate_analog_channel(channel, "channel")
+    with scope.locked():
+        clear_status(scope)
+        status = scope.query(":TRIGger:STATus?").strip().upper()
+        if status != "STOP":
+            if not stop_before_capture:
+                raise RigolDhoError(
+                    "Memory waveform capture requires STOP state. "
+                    "Pass stop_before_capture=True to explicitly stop acquisition first."
+                )
+            scope.write(":STOP\n")
+            time.sleep(0.2)
+            status = scope.query(":TRIGger:STATus?").strip().upper()
+            if status != "STOP":
+                raise RigolDhoError(
+                    "Instrument did not enter STOP state before memory capture; "
+                    f"last status was {status!r}."
+                )
+
+        for command in [
+            f":WAVeform:SOURce CHANnel{channel}",
+            ":WAVeform:MODE RAW",
+            ":WAVeform:FORMat BYTE",
+        ]:
+            scope.write(command + "\n")
+
+        available_points = _parse_memory_depth(scope.query(":ACQuire:MDEPth?"))
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors while preparing memory capture: "
+                + "; ".join(errors)
+            )
+    return available_points
+
+
+def read_memory_waveform_chunk(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    start: int,
+    points: int,
+) -> Waveform:
+    """Read one bounded RAW memory window from an already stopped acquisition."""
+
+    _validate_analog_channel(channel, "channel")
+    if start <= 0:
+        raise ValueError("start must be positive.")
+    if points <= 0:
+        raise ValueError("points must be positive.")
+
+    stop = start + points - 1
+    with scope.locked():
+        status_before = scope.query(":TRIGger:STATus?").strip().upper()
+        if status_before != "STOP":
+            raise RigolDhoError(
+                "Memory waveform chunk requires STOP state; "
+                f"status before read was {status_before!r}."
+            )
+
+        for command in [
+            f":WAVeform:SOURce CHANnel{channel}",
+            ":WAVeform:MODE RAW",
+            ":WAVeform:FORMat BYTE",
+            f":WAVeform:STARt {start}",
+            f":WAVeform:STOP {stop}",
+        ]:
+            scope.write(command + "\n")
+
+        preamble = scope.query(":WAVeform:PREamble?")
+        scope.write(":WAVeform:DATA?\n")
+        payload = scope.read_binary_block()
+
+        status_after = scope.query(":TRIGger:STATus?").strip().upper()
+        if status_after != "STOP":
+            raise RigolDhoError(
+                "Instrument left STOP state during memory waveform chunk; "
+                f"status after read was {status_after!r}."
+            )
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors after memory chunk: "
+                + "; ".join(errors)
+            )
+
+    waveform = _waveform_from_byte_payload(scope, channel, preamble, payload)
+    if len(waveform.raw) != points:
+        raise RigolDhoError(
+            "Memory waveform chunk returned an unexpected point count: "
+            f"requested {points}, received {len(waveform.raw)}."
+        )
+    return waveform
+
+
+def _parse_memory_depth(response: str) -> int:
+    normalized = response.strip().upper()
+    multipliers = {"K": 1_000, "M": 1_000_000}
+    multiplier = 1
+    if normalized[-1:] in multipliers:
+        multiplier = multipliers[normalized[-1]]
+        normalized = normalized[:-1]
+    try:
+        points = int(float(normalized) * multiplier)
+    except ValueError as exc:
+        raise RigolDhoError(
+            f"Instrument returned an invalid memory depth {response!r}."
+        ) from exc
+    if points <= 0:
+        raise RigolDhoError(
+            f"Instrument returned a non-positive memory depth {response!r}."
+        )
+    return points
+
+
 def _waveform_from_byte_payload(
     scope: BaseTransport,
     channel: int,
@@ -953,9 +1076,14 @@ def _waveform_from_byte_payload(
     if fmt != 0:
         raise RigolDhoError(f"Expected BYTE waveform format, got preamble format {fmt}")
 
-    raw = list(payload[:returned_points])
-    if not raw:
+    if not payload:
         raise RigolDhoError("Waveform payload did not contain any points.")
+    if len(payload) != returned_points:
+        raise RigolDhoError(
+            "Waveform payload length did not match the preamble point count: "
+            f"payload length {len(payload)}, preamble points {returned_points}."
+        )
+    raw = list(payload)
     volts = [(value - y_origin - y_reference) * y_increment for value in raw]
     return Waveform(
         resource=getattr(scope, "resource", None) or "",

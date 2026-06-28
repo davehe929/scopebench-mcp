@@ -283,6 +283,13 @@ Current local status:
 - `scope_measure` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
+- v0.3.0 D1 chunked `scope_acquire_memory`: fake/no-hardware implementation,
+  incremental CSV/progress metadata, bounded time/disk behavior, MCP schema,
+  and USB/LAN hardware parity are complete. DHO804D firmware `00.01.05`
+  returned 250000 points as three contiguous 100k/100k/50k chunks over each
+  transport with common `3.2 ns` X increment, valid previews, clean STOP/error
+  checks, and restoration to the original 10k plus `TD` state. The 1M public
+  hard cap remains unchanged.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - `scope_capture_single` fake/no-hardware tests, implementation, documentation, and USB/LAN hardware smoke tests: complete.
 - Synchronized multi-channel `scope_capture_single(channels=[...])` fake tests,

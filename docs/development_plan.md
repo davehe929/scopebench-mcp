@@ -262,7 +262,7 @@ MVP decision:
 - Return an explicit error or warning if a requested point count is too large.
 - Save data to files, never to chat/MCP response arrays.
 
-Future memory-capture design:
+Chunked memory-capture design for v0.3.0:
 
 - Require the user or agent to intentionally request memory capture.
 - Require STOP state before deep capture unless a model-specific safe live-read mode is documented.
@@ -271,6 +271,21 @@ Future memory-capture design:
 - Add progress reporting for MCP clients that support it.
 - Use transport timeouts appropriate to expected payload size.
 - Write incrementally to disk so partial progress is not lost.
+- Query `:ACQuire:MDEPth?` after entering stopped RAW mode and reject a
+  requested `start..stop` range beyond the reported record depth.
+- Verify STOP before and after every binary chunk, require the binary payload
+  length to match the preamble point count exactly, and check the SCPI error
+  queue after each chunk.
+- Keep the transport read bounded by `timeout_ms` and bound the complete
+  operation separately with `max_duration_s`.
+- Reserve a conservative per-point disk budget before opening the instrument,
+  stream CSV rows as chunks arrive, and keep only a small min/max envelope for
+  the preview image.
+- Rewrite progress metadata after every completed chunk. A failed operation
+  must leave `complete: false`, the completed point/chunk counts, and the error
+  rather than discarding useful partial evidence.
+- Keep the existing 1M-point hard cap until the same multi-chunk capture passes
+  over USB/VISA and LAN TCP SCPI.
 
 ## Safety Policy
 

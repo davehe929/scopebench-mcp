@@ -279,6 +279,14 @@ Goal: collect stronger analog evidence over time and from deep records.
   - enforce explicit point, timeout, and disk-use limits
   - generate small downsampled previews and complete metadata
   - verify USB/LAN parity before increasing public limits
+  - implementation and hardware status: complete on
+    `codex/chunked-deep-capture`; a 250k-point stopped capture passed over both
+    USB/VISA and router LAN as three contiguous 100k/100k/50k chunks
+  - both paths returned a 1M available record, common `3.2 ns` X increment,
+    complete 250001-line CSV evidence, valid previews, clean per-chunk STOP and
+    SCPI error checks, and restored the original 10k depth plus RUN/TD state
+  - keep the existing 1M-point hard cap; the verified 250k parity result is not
+    evidence for raising the public limit yet
 - Add bounded statistical measurement sessions with explicit start/read/reset
   semantics for current, minimum, maximum, average, standard deviation, and
   count. Avoid long blocking MCP calls by default.
@@ -287,6 +295,13 @@ Goal: collect stronger analog evidence over time and from deep records.
 
 Deep memory belongs here rather than in the protocol milestone because it is a
 transport and evidence foundation that later bus analysis can reuse.
+
+Task/commit boundaries for this milestone:
+
+1. D1 chunked deep-memory evidence and USB/LAN parity.
+2. D2 bounded statistical measurement start/read/reset sessions.
+3. D3 pulse-width trigger configuration composed with bounded SINGLE capture.
+4. Release dry-run, version update, release notes, and local v0.3.0 tag.
 
 ### v0.4.0 - Digital Bus Decode
 

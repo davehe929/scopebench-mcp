@@ -199,7 +199,11 @@ files with summary statistics only.
 Use `scope_acquire_memory` when screen waveform data is too coarse and the
 oscilloscope can be stopped. Start with bounded captures such as 10000 points.
 If the instrument is not already stopped, ask or confirm before using
-`stop_before_capture=True`.
+`stop_before_capture=True`. For larger intentional captures, set `max_points`
+explicitly and keep `chunk_points`, `max_duration_s`, and `max_capture_bytes`
+bounded. The tool queries available record depth, writes each completed chunk
+to disk, and returns no full sample array. Treat `complete: false` metadata as
+partial evidence, not as a successful full capture.
 
 Prefer capture reports with both `preview_image` and `screen_image` when
 available. The real scope screenshot is best for UI context; the local preview

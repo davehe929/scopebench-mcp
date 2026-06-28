@@ -252,6 +252,20 @@ $env:PYTHONPATH='src'
 python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=10000, captures_dir='captures', capture_name='hardware_smoke_usb_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
 ```
 
+v0.3.0 chunked deep-memory USB smoke, run only after the 10k-point smoke and
+operator confirmation:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=250000, max_points=250000, chunk_points=100000, max_duration_s=60, max_capture_bytes=134217728, captures_dir='captures', capture_name='hardware_smoke_usb_chunked_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
+```
+
+Expected evidence includes `complete: true`, `points: 250000`,
+`chunks_completed: 3`, a contiguous chunk index covering `1..250000`, a valid
+preview, and trigger status STOP throughout all binary reads. Restore RUN only
+after inspecting the capture result. Do not add any USB/VISA read after an
+IEEE 488.2 block's declared payload.
+
 Expected memory capture files:
 
 - `captures\hardware_smoke_usb_memory_ch1\metadata.json`
@@ -444,6 +458,27 @@ Optional LAN stopped-memory smoke test:
 $env:PYTHONPATH='src'
 python -c "from scope_mcp.tool_handlers import scope_acquire_memory, scope_control; print(scope_acquire_memory(channel=1, points=5000, captures_dir='captures', capture_name='hardware_smoke_lan_memory_ch1', stop_before_capture=True, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
 ```
+
+After the USB multi-chunk smoke passes, repeat the same 250k-point range over
+LAN with `max_points=250000`, `chunk_points=100000`, and
+`max_capture_bytes=134217728`. Compare point count, chunk boundaries, X
+increment, summary, CSV row count, and preview validity before claiming parity.
+
+Verified on 2026-06-28 against DHO804D firmware `00.01.05`:
+
+- USB/VISA first passed the 10k compatibility capture, then a 250k capture from
+  a temporarily configured 1M record.
+- Router LAN repeated the same 250k capture through raw TCP SCPI port 5555.
+- Both paths produced three contiguous ranges: `1..100000`,
+  `100001..200000`, and `200001..250000`.
+- Both returned 250000 points, `3.2 ns` X increment, `799.9968 us` span,
+  250001 CSV lines, `complete: true`, and a valid local PNG preview.
+- USB completed the bounded operation in about 2.30 seconds; LAN completed in
+  about 2.28 seconds on the local X1 Pro network.
+- Each chunk retained STOP and passed the SCPI error-queue check. No screenshot
+  or extra post-payload USB/VISA byte read was performed.
+- The original 10k memory depth and RUN acquisition were restored; final
+  trigger readback was `TD` on both paths.
 
 The memory smoke test intentionally stops acquisition and should restore RUN
 afterward.

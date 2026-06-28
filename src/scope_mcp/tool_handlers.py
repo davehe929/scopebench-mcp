@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from scope_mcp.capture import (
+    estimate_chunked_memory_capture_bytes,
     write_capture_report,
+    write_chunked_memory_capture_report,
     write_multichannel_capture_report,
     write_screenshot_report,
     write_webcontrol_capture_report,
@@ -28,10 +30,11 @@ from scope_mcp.drivers.rigol_dho import (
     configure_trigger,
     control_acquisition,
     identify,
+    prepare_memory_waveform_capture,
     read_measurements,
     read_timing_measurements,
     read_lan_status,
-    read_memory_waveform,
+    read_memory_waveform_chunk,
     read_screen_waveform,
     read_status,
     read_trigger_status,
@@ -42,6 +45,7 @@ from scope_mcp.drivers.rigol_dho import (
     validate_measurement_names,
     validate_timing_measurement_request,
 )
+from scope_mcp.models import Waveform
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
 from scope_mcp.transports.visa import (
@@ -1333,6 +1337,9 @@ def scope_acquire_memory(
     start: int = 1,
     points: int = 10_000,
     max_points: int = 100_000,
+    chunk_points: int = 100_000,
+    max_duration_s: float = 60.0,
+    max_capture_bytes: int = 134_217_728,
     stop_before_capture: bool = False,
     captures_dir: str = "captures",
     capture_name: str | None = None,
@@ -1344,6 +1351,7 @@ def scope_acquire_memory(
     timeout_ms: int = 15000,
     transport_factory: TransportFactory | None = None,
     resource_lister: ResourceLister | None = None,
+    monotonic: Callable[[], float] | None = None,
 ) -> dict:
     if points <= 0:
         raise ValueError("points must be positive.")
@@ -1357,6 +1365,21 @@ def scope_acquire_memory(
         raise ValueError(
             f"memory acquisition requested {points} points, above max_points={max_points}."
         )
+    if chunk_points <= 0:
+        raise ValueError("chunk_points must be positive.")
+    if max_duration_s <= 0:
+        raise ValueError("max_duration_s must be positive.")
+    if max_capture_bytes <= 0:
+        raise ValueError("max_capture_bytes must be positive.")
+    estimated_capture_bytes = estimate_chunked_memory_capture_bytes(points)
+    if estimated_capture_bytes > max_capture_bytes:
+        raise ValueError(
+            "Estimated chunked capture size "
+            f"{estimated_capture_bytes} exceeds max_capture_bytes={max_capture_bytes}."
+        )
+
+    monotonic_fn = monotonic or time.monotonic
+    started_at = monotonic_fn()
 
     target = _target_dict(
         transport=transport,
@@ -1370,23 +1393,63 @@ def scope_acquire_memory(
         idn_raw = identify(scope)
         instrument = parse_idn(idn_raw)
         _validate_serial(serial, instrument)
-        waveform = read_memory_waveform(
+        available_points = prepare_memory_waveform_capture(
             scope,
             channel=channel,
-            start=start,
-            points=points,
             stop_before_capture=stop_before_capture,
         )
+        requested_stop = start + points - 1
+        if requested_stop > available_points:
+            raise ValueError(
+                f"Requested memory range {start}..{requested_stop} exceeds "
+                f"available memory depth {available_points}."
+            )
         status = read_status(scope, channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
 
-    report = write_capture_report(
-        Path(captures_dir),
-        waveform,
-        capture_name=capture_name,
-        instrument=instrument,
-        status=status,
-    )
+        def memory_chunks() -> Iterator[tuple[int, Waveform]]:
+            current_start = start
+            remaining = points
+            while remaining:
+                if monotonic_fn() - started_at >= max_duration_s:
+                    raise TimeoutError(
+                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                    )
+                current_points = min(chunk_points, remaining)
+                waveform = read_memory_waveform_chunk(
+                    scope,
+                    channel=channel,
+                    start=current_start,
+                    points=current_points,
+                )
+                if monotonic_fn() - started_at > max_duration_s:
+                    raise TimeoutError(
+                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                    )
+                yield current_start, waveform
+                if monotonic_fn() - started_at > max_duration_s:
+                    raise TimeoutError(
+                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                    )
+                current_start += current_points
+                remaining -= current_points
+
+        report = write_chunked_memory_capture_report(
+            Path(captures_dir),
+            memory_chunks(),
+            expected_start=start,
+            expected_points=points,
+            available_points=available_points,
+            chunk_points=chunk_points,
+            max_capture_bytes=max_capture_bytes,
+            capture_name=capture_name,
+            instrument=instrument,
+            status=status,
+            resource=resolved_resource,
+            channel=channel,
+        )
+        elapsed_s = max(0.0, monotonic_fn() - started_at)
+
     return {
         "transport": transport,
         "resource": resolved_resource,
@@ -1394,15 +1457,24 @@ def scope_acquire_memory(
         "channel": channel,
         "capture_mode": "memory_raw",
         "start": start,
-        "stop": start + report.points - 1,
+        "stop": start + report["points"] - 1,
         "requested_points": points,
-        "points": report.points,
-        "time_span_s": report.time_span_s,
-        "x_increment_s": report.x_increment_s,
-        "summary": report.summary,
+        "available_points": available_points,
+        "points": report["points"],
+        "chunks_completed": report["chunks_completed"],
+        "complete": report["complete"],
+        "elapsed_s": elapsed_s,
+        "time_span_s": report["time_span_s"],
+        "x_increment_s": report["x_increment_s"],
+        "summary": report["summary"],
+        "limits": {
+            **report["limits"],
+            "max_points": max_points,
+            "max_duration_s": max_duration_s,
+        },
         "status": status,
-        "files": asdict(report.files),
-        "note": "Memory capture reads RAW stopped memory and writes waveform data to files; it does not return sample arrays in the tool response.",
+        "files": report["files"],
+        "note": "Memory capture reads stopped RAW memory in bounded chunks and writes waveform data incrementally; it does not return sample arrays in the tool response.",
     }
 
 

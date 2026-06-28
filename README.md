@@ -191,7 +191,7 @@ Typical workflow:
 12. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
 13. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
 14. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-15. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+15. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 When an offset is supplied, the channel and timebase configuration tools return
@@ -215,10 +215,14 @@ A normal screen waveform report contains:
 
 `scope_screenshot` is screen-only and does not write waveform CSV data.
 
-`scope_acquire_memory` reads RAW stopped memory, writes the same capture report
-files, and returns only summary metadata and paths. It defaults to a 100k point
-limit and refuses larger captures unless the caller explicitly raises
-`max_points`, with a hard MVP cap of 1M points.
+`scope_acquire_memory` queries the available record depth, reads RAW stopped
+memory through contiguous bounded chunks, and incrementally writes CSV plus a
+small min/max-envelope preview. It returns only summary metadata and paths.
+The operation has independent point, wall-clock, and disk-use limits. A failed
+later chunk leaves progress metadata and the completed CSV prefix on disk. It
+defaults to a 100k point soft limit and refuses larger captures unless the
+caller explicitly raises `max_points`, with a current hard cap of 1M points.
+USB/LAN multi-chunk parity is the gate before that public cap is raised.
 
 ### LAN Status
 

@@ -12,8 +12,25 @@ import zlib
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from typing import Iterable
 
 from scope_mcp.models import CaptureFiles, CaptureReport, Waveform
+
+
+_CHUNKED_CAPTURE_OVERHEAD_BYTES = 1_048_576
+_CHUNKED_CSV_BYTES_PER_POINT = 96
+
+
+class ChunkedMemoryCaptureError(RuntimeError):
+    """Error raised after preserving partial chunked-capture evidence."""
+
+
+def estimate_chunked_memory_capture_bytes(points: int) -> int:
+    if points <= 0:
+        raise ValueError("points must be positive.")
+    return _CHUNKED_CAPTURE_OVERHEAD_BYTES + (
+        points * _CHUNKED_CSV_BYTES_PER_POINT
+    )
 
 
 def write_waveform_csv(path: Path, waveform: Waveform) -> None:
@@ -106,6 +123,268 @@ def write_capture_report(
         encoding="utf-8",
     )
     return report
+
+
+def write_chunked_memory_capture_report(
+    root: Path,
+    chunks: Iterable[tuple[int, Waveform]],
+    *,
+    expected_start: int,
+    expected_points: int,
+    available_points: int,
+    chunk_points: int,
+    max_capture_bytes: int,
+    capture_name: str | None = None,
+    instrument: dict[str, str] | None = None,
+    status: dict[str, str] | None = None,
+    resource: str = "",
+    channel: int = 1,
+) -> dict:
+    """Stream bounded waveform chunks to one evidence package."""
+
+    estimated_bytes = estimate_chunked_memory_capture_bytes(expected_points)
+    if estimated_bytes > max_capture_bytes:
+        raise ValueError(
+            "Estimated chunked capture size "
+            f"{estimated_bytes} exceeds max_capture_bytes={max_capture_bytes}."
+        )
+
+    directory = root / (
+        capture_name or default_chunked_memory_capture_name(resource, channel)
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    metadata_path = directory / "metadata.json"
+    csv_path = directory / "waveform.csv"
+    preview_path = directory / "preview.png"
+    preview_path.unlink(missing_ok=True)
+    files = {
+        "directory": str(directory),
+        "metadata": str(metadata_path),
+        "waveform_csv": str(csv_path),
+        "preview_image": str(preview_path),
+        "screen_image": None,
+    }
+
+    points_written = 0
+    chunks_completed = 0
+    csv_bytes = 0
+    total_voltage = 0.0
+    minimum_v: float | None = None
+    maximum_v: float | None = None
+    x_increment_s: float | None = None
+    first_preamble = ""
+    preamble_signature: tuple[str, ...] | None = None
+    chunk_index: list[dict] = []
+    preview_bucket_span = max(1, math.ceil(expected_points / 1000))
+    preview_buckets: dict[int, dict[str, tuple[int, int, float]]] = {}
+
+    def summary() -> dict[str, float]:
+        if points_written == 0 or minimum_v is None or maximum_v is None:
+            return {}
+        return {
+            "min_v": minimum_v,
+            "max_v": maximum_v,
+            "vpp_v": maximum_v - minimum_v,
+            "mean_v": total_voltage / points_written,
+        }
+
+    def write_metadata(*, complete: bool, error: str | None = None) -> None:
+        current_x_increment = x_increment_s or 0.0
+        current_files = {
+            **files,
+            "preview_image": str(preview_path) if preview_path.exists() else None,
+        }
+        metadata = {
+            "schema_version": 1,
+            "capture_type": "chunked_memory_waveform",
+            "instrument": instrument or {},
+            "status": status or {},
+            "source": {
+                "resource": resource,
+                "channel": channel,
+                "preamble": first_preamble,
+                "start": expected_start,
+                "stop": expected_start + expected_points - 1,
+                "available_points": available_points,
+            },
+            "waveform": {
+                "points": points_written,
+                "expected_points": expected_points,
+                "x_increment_s": current_x_increment,
+                "time_span_s": current_x_increment * max(0, points_written - 1),
+            },
+            "summary": summary(),
+            "limits": {
+                "chunk_points": chunk_points,
+                "max_capture_bytes": max_capture_bytes,
+                "estimated_capture_bytes": estimated_bytes,
+            },
+            "progress": {
+                "complete": complete,
+                "points_written": points_written,
+                "chunks_completed": chunks_completed,
+                "csv_bytes": csv_bytes,
+                "error": error,
+            },
+            "chunks": chunk_index,
+            "files": current_files,
+        }
+        metadata_path.write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    try:
+        with csv_path.open("w", newline="", encoding="utf-8") as handle:
+            header = "index,time_s,raw,voltage_v\n"
+            handle.write(header)
+            csv_bytes = len(header.encode("utf-8"))
+
+            for chunk_start, waveform in chunks:
+                chunk_count = len(waveform.raw)
+                if chunk_count == 0 or chunk_count != len(waveform.volts):
+                    raise ValueError(
+                        "Each memory chunk must contain paired waveform points."
+                    )
+                expected_chunk_start = expected_start + points_written
+                if chunk_start != expected_chunk_start:
+                    raise ValueError(
+                        "Memory chunks must be contiguous: expected start "
+                        f"{expected_chunk_start}, received {chunk_start}."
+                    )
+                if chunk_count > chunk_points:
+                    raise ValueError(
+                        f"Memory chunk contained {chunk_count} points, above "
+                        f"chunk_points={chunk_points}."
+                    )
+                if points_written + chunk_count > expected_points:
+                    raise ValueError("Memory chunks exceeded the requested point count.")
+                if waveform.channel != channel:
+                    raise ValueError(
+                        f"Memory chunk channel {waveform.channel} did not match "
+                        f"channel {channel}."
+                    )
+                parts = tuple(part.strip() for part in waveform.preamble.split(","))
+                if len(parts) < 10:
+                    raise ValueError("Memory chunk preamble did not contain 10 fields.")
+                current_signature = tuple(parts[index] for index in (0, 1, 4, 5, 6, 7, 8, 9))
+                if x_increment_s is None:
+                    x_increment_s = waveform.x_increment_s
+                    first_preamble = waveform.preamble
+                    preamble_signature = current_signature
+                elif not math.isclose(
+                    waveform.x_increment_s,
+                    x_increment_s,
+                    rel_tol=1e-12,
+                    abs_tol=0.0,
+                ):
+                    raise ValueError("Memory chunk X increments were not consistent.")
+                elif current_signature != preamble_signature:
+                    raise ValueError(
+                        "Memory chunk scaling preambles were not consistent."
+                    )
+
+                for offset, (raw, volts) in enumerate(
+                    zip(waveform.raw, waveform.volts)
+                ):
+                    capture_index = points_written + offset
+                    line = (
+                        f"{capture_index},{capture_index * x_increment_s:.12g},"
+                        f"{raw},{volts:.12g}\n"
+                    )
+                    line_bytes = len(line.encode("utf-8"))
+                    if (
+                        csv_bytes + line_bytes + _CHUNKED_CAPTURE_OVERHEAD_BYTES
+                        > max_capture_bytes
+                    ):
+                        raise ValueError(
+                            "Chunked capture reached max_capture_bytes while writing CSV."
+                        )
+                    handle.write(line)
+                    csv_bytes += line_bytes
+
+                    total_voltage = math.fsum((total_voltage, volts))
+                    minimum_v = volts if minimum_v is None else min(minimum_v, volts)
+                    maximum_v = volts if maximum_v is None else max(maximum_v, volts)
+                    bucket = capture_index // preview_bucket_span
+                    entry = preview_buckets.setdefault(
+                        bucket,
+                        {
+                            "min": (capture_index, raw, volts),
+                            "max": (capture_index, raw, volts),
+                        },
+                    )
+                    if volts < entry["min"][2]:
+                        entry["min"] = (capture_index, raw, volts)
+                    if volts > entry["max"][2]:
+                        entry["max"] = (capture_index, raw, volts)
+
+                points_written += chunk_count
+                chunks_completed += 1
+                chunk_index.append(
+                    {
+                        "index": chunks_completed - 1,
+                        "start": chunk_start,
+                        "stop": chunk_start + chunk_count - 1,
+                        "points": chunk_count,
+                        "x_increment_s": waveform.x_increment_s,
+                        "preamble": waveform.preamble,
+                    }
+                )
+                handle.flush()
+                write_metadata(complete=False)
+
+        if points_written != expected_points:
+            raise ValueError(
+                "Chunked capture ended before the requested point count: "
+                f"expected {expected_points}, wrote {points_written}."
+            )
+
+        preview_samples: list[tuple[int, int, float]] = []
+        for bucket in sorted(preview_buckets):
+            values = preview_buckets[bucket]
+            unique_values = {
+                values["min"][0]: values["min"],
+                values["max"][0]: values["max"],
+            }
+            preview_samples.extend(unique_values.values())
+        preview_samples.sort(key=lambda item: item[0])
+        capture_summary = summary()
+        preview_waveform = Waveform(
+            resource=resource,
+            channel=channel,
+            preamble=first_preamble,
+            x_increment_s=x_increment_s or 0.0,
+            time_span_s=(x_increment_s or 0.0) * max(0, expected_points - 1),
+            min_v=capture_summary["min_v"],
+            max_v=capture_summary["max_v"],
+            vpp_v=capture_summary["vpp_v"],
+            mean_v=capture_summary["mean_v"],
+            raw=[item[1] for item in preview_samples],
+            volts=[item[2] for item in preview_samples],
+        )
+        render_waveform_preview_png(preview_path, preview_waveform)
+        write_metadata(complete=True)
+    except Exception as exc:
+        write_metadata(complete=False, error=str(exc))
+        raise ChunkedMemoryCaptureError(
+            f"Chunked memory capture failed; partial evidence is recorded at {metadata_path}: {exc}"
+        ) from exc
+
+    return {
+        "complete": True,
+        "points": points_written,
+        "chunks_completed": chunks_completed,
+        "time_span_s": (x_increment_s or 0.0) * max(0, points_written - 1),
+        "x_increment_s": x_increment_s or 0.0,
+        "summary": summary(),
+        "limits": {
+            "chunk_points": chunk_points,
+            "max_capture_bytes": max_capture_bytes,
+            "estimated_capture_bytes": estimated_bytes,
+        },
+        "files": files,
+    }
 
 
 def write_multichannel_capture_report(
@@ -405,6 +684,13 @@ def default_capture_name(waveform: Waveform) -> str:
     resource = re.sub(r"[^A-Za-z0-9]+", "_", waveform.resource).strip("_").lower()
     resource_part = resource[:32] if resource else "scope"
     return f"{timestamp}_{resource_part}_ch{waveform.channel}"
+
+
+def default_chunked_memory_capture_name(resource: str, channel: int) -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    resource_part = re.sub(r"[^A-Za-z0-9]+", "_", resource).strip("_").lower()
+    resource_part = resource_part[:32] if resource_part else "scope"
+    return f"{timestamp}_{resource_part}_ch{channel}_memory"
 
 
 def default_multichannel_capture_name(resource: str, channels: list[int]) -> str:
