@@ -164,6 +164,13 @@ measurement names before transport I/O, return raw plus parsed values, and keep
 instrument sentinel values visible. Same-event waveform evidence belongs to a
 separate synchronized multi-channel SINGLE workflow.
 
+That workflow extends `scope_capture_single` with optional `channels`. The
+single-channel call remains compatible. Multi-channel calls require at least
+two unique displayed channels, arm once, verify STOP after every sequential
+screen-waveform read, and write one event index with per-channel CSV/preview
+files. Common point count, X increment, and time span are required before the
+evidence package is accepted.
+
 ## USB Transport Decision
 
 The existing verified USB path uses Windows `visa64.dll` via `ctypes`. Keep this path working because it has already been tested with the DHO804D.

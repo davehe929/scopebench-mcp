@@ -283,6 +283,13 @@ Current local status:
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - `scope_capture_single` fake/no-hardware tests, implementation, documentation, and USB/LAN hardware smoke tests: complete.
+- Synchronized multi-channel `scope_capture_single(channels=[...])` fake tests,
+  implementation, MCP schema, and documentation: complete. It preserves the
+  old single-channel shape, requires displayed channels, arms once, verifies
+  STOP after each channel read, and writes one event index with per-channel
+  evidence. DHO804D USB/VISA smoke passed with 1000 aligned CH1/CH2 points,
+  identical edge indices, STOP after both reads, a valid shared screenshot, and
+  restored `TD`. LAN parity is deferred to Router LAN Smoke.
 - `scope_cursor_measure` fake/no-hardware tests, implementation, documentation,
   and USB/VISA manual/track hardware smoke: complete. LAN parity is deferred to
   Router LAN Smoke.

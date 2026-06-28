@@ -191,6 +191,36 @@ and screen evidence, then a non-STOP `status_after_restore`. Do not deliberately
 force a timeout on hardware unless the operator has approved leaving the scope
 stopped. Timeout behavior is covered by fake/no-hardware tests.
 
+Synchronized multi-channel SINGLE smoke requires at least two displayed
+channels carrying known related signals. Confirm CH1 and CH2 are both enabled
+and visibly stable before running:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channels=[1,2], points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1_ch2', serial='DHO8N282100201', screenshot_method='display_png'))"
+```
+
+Expected evidence and readback:
+
+- exactly one SINGLE arm and `triggered: True`
+- `event_coherence.stopped_during_all_reads: True`
+- ordered CH1 and CH2 entries in `channel_results`
+- common `alignment` point count, X increment, and time span
+- `metadata.json`, one shared `screen.png`, and `ch1`/`ch2` waveform CSV and
+  preview files
+- verified non-STOP `status_after_restore`
+
+The waveform transfers occur sequentially after one acquisition is frozen;
+they are not separate triggers. Do not run the smoke with a selected channel
+hidden, and do not deliberately test failure or timeout paths on hardware.
+
+Verified on 2026-06-28 against DHO804D firmware `00.01.05` over USB/VISA. One
+SINGLE arm captured 1000 points from each channel with common `2 us` X
+increment and `1.998 ms` span. Trigger status remained STOP after both channel
+reads, the shared screenshot and previews were valid, and local threshold
+analysis found matching rising indices `[1, 501]` and falling indices
+`[251, 751]` for CH1 and CH2. RUN restoration returned `TD`.
+
 MCP handler stopped memory smoke test:
 
 Only run this after the human operator confirms that stopping acquisition is

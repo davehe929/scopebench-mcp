@@ -620,6 +620,126 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertIn(":STOP", transport.commands)
         self.assertNotIn(":WAVeform:DATA?", transport.commands)
 
+    def test_scope_capture_single_reads_multiple_channels_from_one_stopped_event(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": [
+                "RUN",
+                "RUN",
+                "WAIT",
+                "TD",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+            ],
+            ":CHANnel2:DISPlay?": "1",
+            ":CHANnel2:SCALe?": "0.05",
+            ":CHANnel2:OFFSet?": "0",
+            ":CHANnel2:COUPling?": "DC",
+            ":CHANnel2:PROBe?": "10",
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[
+                bytes([0, 1, 2, 3]),
+                bytes([3, 2, 1, 0]),
+                b"\x89PNG\r\n\x1a\nmulti",
+            ],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = scope_capture_single(
+                channels=[1, 2],
+                points=4,
+                trigger_timeout_s=1,
+                poll_interval_s=0.1,
+                captures_dir=tmpdir,
+                capture_name="multi_single",
+                serial="SN123",
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+            metadata = json.loads(
+                Path(result["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+
+        self.assertEqual(result["channels"], [1, 2])
+        self.assertEqual([item["channel"] for item in result["channel_results"]], [1, 2])
+        self.assertEqual(result["event_coherence"]["single_arm_count"], 1)
+        self.assertTrue(result["event_coherence"]["stopped_during_all_reads"])
+        self.assertEqual(transport.commands.count(":SINGle"), 1)
+        self.assertEqual(transport.commands.count(":WAVeform:DATA?"), 2)
+        self.assertNotIn(":RUN", transport.commands)
+        self.assertEqual(
+            [item["channel"] for item in metadata["channel_results"]],
+            [1, 2],
+        )
+
+    def test_scope_capture_single_multichannel_restores_run_after_read_failure(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": [
+                "RUN",
+                "RUN",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "RUN",
+                "RUN",
+            ],
+            ":CHANnel2:DISPlay?": "1",
+            ":CHANnel2:SCALe?": "0.05",
+            ":CHANnel2:OFFSet?": "0",
+            ":CHANnel2:COUPling?": "DC",
+            ":CHANnel2:PROBe?": "10",
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[bytes([0, 1, 2, 3]), b""],
+        )
+        clock = _FakeClock()
+
+        with self.assertRaisesRegex(Exception, "did not contain any points"):
+            scope_capture_single(
+                channels=[1, 2],
+                points=4,
+                trigger_timeout_s=1,
+                poll_interval_s=0.1,
+                run_after_capture=True,
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+
+        self.assertEqual(transport.commands.count(":SINGle"), 1)
+        self.assertIn(":RUN", transport.commands)
+        self.assertGreater(
+            transport.commands.index(":RUN"),
+            transport.commands.index(":WAVeform:DATA?"),
+        )
+
+    def test_scope_capture_single_multichannel_requires_displayed_channels(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:STATus?": ["RUN", "RUN"],
+            ":CHANnel2:DISPlay?": "0",
+            ":CHANnel2:SCALe?": "0.05",
+            ":CHANnel2:OFFSet?": "0",
+            ":CHANnel2:COUPling?": "DC",
+            ":CHANnel2:PROBe?": "10",
+        }
+        transport = FakeTransport(responses)
+
+        with self.assertRaisesRegex(ValueError, "enable CH2"):
+            scope_capture_single(
+                channels=[1, 2],
+                transport_factory=lambda target: transport,
+            )
+
+        self.assertNotIn(":SINGle", transport.commands)
+
     def test_scope_capture_single_can_restore_run(self) -> None:
         responses = make_responses() | {
             ":TRIGger:STATus?": [
@@ -705,6 +825,16 @@ class ToolHandlerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "100000"):
             scope_capture_single(
                 points=100_001,
+                transport_factory=fail_factory,
+            )
+        with self.assertRaisesRegex(ValueError, "at least two"):
+            scope_capture_single(
+                channels=[1],
+                transport_factory=fail_factory,
+            )
+        with self.assertRaisesRegex(ValueError, "Duplicate channel"):
+            scope_capture_single(
+                channels=[1, 1],
                 transport_factory=fail_factory,
             )
 

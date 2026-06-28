@@ -245,8 +245,17 @@ variants for two different analog channels. Fake/no-hardware tests,
 implementation, documentation, and DHO804D USB/VISA smoke are complete. The
 same-source smoke produced valid RF/FR half-period results while coincident
 RR/FF items returned explicit invalid sentinels. LAN parity is deferred to
-Router LAN Smoke. Synchronized multi-channel waveform capture remains a
-separate task.
+Router LAN Smoke.
+
+Current synchronized capture status: fake/no-hardware tests, implementation,
+MCP schema, and documentation are complete. `scope_capture_single` now accepts
+an optional ordered `channels` list while preserving the original
+single-channel behavior. It arms once, reads each selected displayed channel
+while STOP remains verified, and writes an event-level evidence index with
+per-channel waveform files. DHO804D USB/VISA smoke passed with aligned CH1/CH2
+square-wave evidence, identical threshold-transition indices, STOP confirmed
+after each transfer, and verified RUN restoration. Router LAN parity remains
+deferred to Router LAN Smoke.
 
 ### v0.3.0 - Advanced Acquisition And Analog Triggering
 

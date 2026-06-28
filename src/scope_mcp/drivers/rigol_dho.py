@@ -46,6 +46,11 @@ def read_status(scope: BaseTransport, channel: int) -> dict[str, str]:
         return {label: scope.query(command) for label, command in checks}
 
 
+def read_trigger_status(scope: BaseTransport) -> str:
+    with scope.locked():
+        return scope.query(":TRIGger:STATus?").strip().upper()
+
+
 def clear_status(scope: BaseTransport) -> None:
     scope.write("*CLS\n")
 

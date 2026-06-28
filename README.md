@@ -188,7 +188,7 @@ Typical workflow:
 9. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
 10. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
 11. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
-12. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence.
+12. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
 13. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
 14. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 15. `scope_acquire_memory(channel=1, points=10000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
@@ -201,6 +201,11 @@ authoritative because valid ranges depend on scale and acquisition state.
 default. Set `run_after_capture=True` only when acquisition should be restored;
 the tool polls and reports the resulting non-STOP readback. A trigger timeout
 sends `:STOP`, saves no waveform, and leaves the instrument stopped.
+When `channels` is supplied, it must contain at least two unique displayed
+analog channels. The tool arms only once, reads each channel while the scope
+remains stopped, and verifies common point count and horizontal sampling. The
+shared evidence directory contains `metadata.json`, an optional `screen.png`,
+and per-channel `chN/waveform.csv` plus `chN/preview.png` files.
 A normal screen waveform report contains:
 
 - `metadata.json`

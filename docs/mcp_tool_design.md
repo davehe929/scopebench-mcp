@@ -149,7 +149,9 @@ Return channel, timebase, trigger, acquisition, and waveform read settings.
 
 Inputs:
 
-- channel
+- channel: compatibility input for the original single-channel response
+- channels: optional ordered list of two to four unique displayed analog
+  channels; when supplied, enables synchronized multi-channel evidence
 - enabled
 - coupling
 - scale_v_per_div
@@ -456,9 +458,25 @@ saves waveform evidence while stopped. On timeout it sends `:STOP`, saves no
 waveform, and leaves the scope stopped. `run_after_capture=True` is honored only
 after successful evidence capture and must produce a verified non-STOP readback.
 
+When `channels` is supplied, the tool still sends exactly one `:SINGle`. After
+the acquisition reaches STOP, it reads each selected channel sequentially from
+that frozen acquisition and verifies `:TRIGger:STATus?` remains `STOP` after
+every waveform transfer. The waveforms must have the same point count, X
+increment, and time span. This is synchronized acquisition with sequential
+transport readout, not simultaneous USB/TCP transfer. Selected channels must
+already be displayed; the capture path does not silently enable them.
+
+The multi-channel evidence package uses one event-level `metadata.json` and
+optional `screen.png`, plus `chN/waveform.csv` and `chN/preview.png` for each
+channel. `event_coherence` records the single arm, read order, and STOP checks.
+Omitting `channels` preserves the original single-channel response and file
+layout.
+
 The response includes the status timeline, elapsed time, sweep-mode readback,
 timeout outcome, capture status, optional restore status, concise waveform
-summary, and evidence paths. Large arrays remain in files.
+summary, and evidence paths. A multi-channel response instead contains
+`channels`, ordered `channel_results`, common `alignment`, and
+`event_coherence`. Large arrays remain in files.
 
 ## Response Shape
 

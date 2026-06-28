@@ -2,7 +2,7 @@
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture, manual/track cursor measurement, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
+| RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture including synchronized multi-channel evidence, manual/track cursor measurement, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
 | RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Single-trigger waveform plus screenshot evidence is verified. Port `5025` refused connections on the tested unit. |
 | RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
@@ -17,6 +17,31 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 ```
 
 ## Validation Log
+
+### 2026-06-28 - DHO804D USB Synchronized Multi-Channel SINGLE Smoke Test
+
+Validated `scope_capture_single(channels=[1, 2])` over USB/VISA with both
+channels displaying the same stable probe-compensation square wave. A protected
+exact-length screenshot precheck confirmed both channels were enabled and the
+scope was actively triggering before the mutating test.
+
+The capture sent one SINGLE arm, accepted a stable immediate STOP after the
+bounded confirmation window, and read CH1 then CH2 while trigger status
+remained STOP after each binary waveform transfer. Both channels returned 1000
+points with a common `2 us` X increment and `1.998 ms` time span. The evidence
+package contained one metadata index and screen image plus separate CH1/CH2 CSV
+and preview files.
+
+Local evidence checks found identical threshold-transition indices:
+
+```text
+CH1 rising:  [1, 501]    falling: [251, 751]
+CH2 rising:  [1, 501]    falling: [251, 751]
+```
+
+The shared screenshot and both previews showed the expected aligned square
+waves. `run_after_capture=True` restored acquisition, with final trigger status
+`TD`. LAN parity remains part of Router LAN Smoke.
 
 ### 2026-06-28 - DHO804D USB Multi-Channel Measurement Smoke Test
 

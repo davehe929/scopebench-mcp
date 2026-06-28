@@ -441,6 +441,7 @@ def create_server():
     @mcp.tool()
     def scope_capture_single(
         channel: int = 1,
+        channels: list[int] | None = None,
         points: int = 1000,
         trigger_timeout_s: float = 10.0,
         poll_interval_s: float = 0.1,
@@ -456,10 +457,11 @@ def create_server():
         include_screenshot: bool = True,
         screenshot_method: str = "auto",
     ) -> dict:
-        """Arm SINGLE, wait for trigger, and save bounded screen evidence."""
+        """Arm SINGLE and save one or more channels from the frozen event."""
 
         return tool_handlers.scope_capture_single(
             channel=channel,
+            channels=channels,
             points=points,
             trigger_timeout_s=trigger_timeout_s,
             poll_interval_s=poll_interval_s,

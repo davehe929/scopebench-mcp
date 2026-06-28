@@ -12,6 +12,7 @@ import json
 from scope_mcp.capture import (
     render_waveform_preview_png,
     write_capture_report,
+    write_multichannel_capture_report,
     write_screenshot_report,
     write_waveform_csv,
 )
@@ -32,6 +33,14 @@ def make_waveform() -> Waveform:
         raw=[0, 1, 2, 3],
         volts=[0.0, 0.1, 0.2, 0.3],
     )
+
+
+def make_channel_2_waveform() -> Waveform:
+    waveform = make_waveform()
+    waveform.channel = 2
+    waveform.raw = [3, 2, 1, 0]
+    waveform.volts = [0.3, 0.2, 0.1, 0.0]
+    return waveform
 
 
 class CaptureTests(unittest.TestCase):
@@ -120,6 +129,40 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(metadata["instrument"]["model"], "DHO804D")
             self.assertEqual(metadata["source"]["resource"], "USB0::SN::INSTR")
             self.assertEqual(metadata["screen_image"]["method"], "display_png")
+
+    def test_write_multichannel_capture_report_outputs_event_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report = write_multichannel_capture_report(
+                Path(tmpdir),
+                [make_waveform(), make_channel_2_waveform()],
+                capture_name="multi_capture",
+                instrument={"model": "DHO804D", "serial": "SN"},
+                status={"trigger_status": "STOP"},
+                screen_image=b"\x89PNG\r\n\x1a\nfake",
+                screenshot_method="display_png",
+                operation={"type": "single_trigger_multichannel_capture"},
+            )
+
+            directory = Path(tmpdir) / "multi_capture"
+            metadata = json.loads(
+                (directory / "metadata.json").read_text(encoding="utf-8")
+            )
+
+            self.assertEqual(report["channels"], [1, 2])
+            self.assertEqual(len(report["channel_results"]), 2)
+            self.assertEqual(metadata["capture_type"], "multichannel_waveform")
+            self.assertEqual(metadata["channels"], [1, 2])
+            self.assertEqual(metadata["operation"]["type"], "single_trigger_multichannel_capture")
+            self.assertEqual(metadata["alignment"]["points"], 4)
+            self.assertEqual(metadata["alignment"]["x_increment_s"], 0.001)
+            self.assertTrue((directory / "ch1" / "waveform.csv").exists())
+            self.assertTrue((directory / "ch1" / "preview.png").exists())
+            self.assertTrue((directory / "ch2" / "waveform.csv").exists())
+            self.assertTrue((directory / "ch2" / "preview.png").exists())
+            self.assertEqual(
+                Path(report["files"]["screen_image"]).read_bytes(),
+                b"\x89PNG\r\n\x1a\nfake",
+            )
 
 
 if __name__ == "__main__":

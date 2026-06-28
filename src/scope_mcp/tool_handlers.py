@@ -11,6 +11,7 @@ from typing import Callable, Iterator
 
 from scope_mcp.capture import (
     write_capture_report,
+    write_multichannel_capture_report,
     write_screenshot_report,
     write_webcontrol_capture_report,
     write_webcontrol_input_report,
@@ -33,6 +34,7 @@ from scope_mcp.drivers.rigol_dho import (
     read_memory_waveform,
     read_screen_waveform,
     read_status,
+    read_trigger_status,
     validate_single_wait_options,
     validate_cursor_options,
     validate_position_offset,
@@ -955,6 +957,7 @@ def scope_control(
 def scope_capture_single(
     *,
     channel: int = 1,
+    channels: list[int] | None = None,
     points: int = 1000,
     trigger_timeout_s: float = 10.0,
     poll_interval_s: float = 0.1,
@@ -974,6 +977,11 @@ def scope_capture_single(
     monotonic: Callable[[], float] | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> dict:
+    requested_channels = validate_measurement_channels(channel, channels)
+    multichannel = channels is not None
+    if multichannel and len(requested_channels) < 2:
+        raise ValueError("channels must contain at least two channels.")
+    primary_channel = requested_channels[0]
     if points <= 0:
         raise ValueError("points must be positive.")
     if points > 100_000:
@@ -1004,7 +1012,24 @@ def scope_capture_single(
         idn_raw = identify(scope)
         instrument = parse_idn(idn_raw)
         _validate_serial(serial, instrument)
-        status_before = read_status(scope, channel)
+        if multichannel:
+            status_before = {
+                str(item): read_status(scope, item) for item in requested_channels
+            }
+            disabled_channels = [
+                item
+                for item in requested_channels
+                if status_before[str(item)]["channel_display"].strip().upper()
+                not in {"1", "ON"}
+            ]
+            if disabled_channels:
+                disabled = ", ".join(f"CH{item}" for item in disabled_channels)
+                raise ValueError(
+                    "Synchronized screen capture requires selected channels to be "
+                    f"displayed; enable {disabled} first."
+                )
+        else:
+            status_before = read_status(scope, primary_channel)
         wait_result = arm_single_and_wait(
             scope,
             timeout_s=trigger_timeout_s,
@@ -1014,15 +1039,14 @@ def scope_capture_single(
         )
         if wait_result.timed_out:
             sleep_fn(0.2)
-        status = read_status(scope, channel)
+        status = read_status(scope, primary_channel)
         resolved_resource = getattr(scope, "resource", resource) or ""
 
         if not wait_result.triggered:
-            return {
+            timeout_result = {
                 "transport": transport,
                 "resource": resolved_resource,
                 "instrument": instrument,
-                "channel": channel,
                 **asdict(wait_result),
                 "trigger_timeout_s": trigger_timeout_s,
                 "poll_interval_s": poll_interval_s,
@@ -1035,14 +1059,34 @@ def scope_capture_single(
                     "did not capture waveform data or restore RUN."
                 ),
             }
+            if multichannel:
+                timeout_result["channels"] = requested_channels
+            else:
+                timeout_result["channel"] = primary_channel
+            return timeout_result
 
         waveform = None
+        waveforms = []
+        capture_trigger_statuses = []
         screen_image = None
         resolved_screenshot_method = None
         screenshot_error = None
         capture_error = None
         try:
-            waveform = read_screen_waveform(scope, channel, points)
+            if multichannel:
+                for item in requested_channels:
+                    waveforms.append(read_screen_waveform(scope, item, points))
+                    trigger_status = read_trigger_status(scope)
+                    capture_trigger_statuses.append(
+                        {"channel": item, "trigger_status": trigger_status}
+                    )
+                    if trigger_status != "STOP":
+                        raise RuntimeError(
+                            "Oscilloscope left STOP while reading synchronized "
+                            f"channels; CH{item} readback was {trigger_status!r}."
+                        )
+            else:
+                waveform = read_screen_waveform(scope, primary_channel, points)
             if include_screenshot:
                 try:
                     screen_image, resolved_screenshot_method = capture_screen_image(
@@ -1060,7 +1104,7 @@ def scope_capture_single(
             try:
                 status_after_restore = _restore_run_and_read_status(
                     scope,
-                    channel=channel,
+                    channel=primary_channel,
                     monotonic=monotonic_fn,
                     sleep=sleep_fn,
                 )
@@ -1075,12 +1119,18 @@ def scope_capture_single(
                 ) from capture_error
             raise capture_error
 
-    if waveform is None:
+    if not multichannel and waveform is None:
         raise RuntimeError("Single capture completed without waveform data.")
+    if multichannel and len(waveforms) != len(requested_channels):
+        raise RuntimeError("Single capture completed without all channel waveforms.")
 
     wait_metadata = asdict(wait_result)
     operation = {
-        "type": "single_trigger_capture",
+        "type": (
+            "single_trigger_multichannel_capture"
+            if multichannel
+            else "single_trigger_capture"
+        ),
         **wait_metadata,
         "trigger_timeout_s": trigger_timeout_s,
         "poll_interval_s": poll_interval_s,
@@ -1089,6 +1139,66 @@ def scope_capture_single(
         "status_after_restore": status_after_restore,
         "restore_error": restore_error,
     }
+    if multichannel:
+        operation["channels"] = requested_channels
+        operation["capture_trigger_statuses"] = capture_trigger_statuses
+        operation["event_coherence"] = {
+            "single_arm_count": 1,
+            "stopped_during_all_reads": all(
+                item["trigger_status"] == "STOP"
+                for item in capture_trigger_statuses
+            ),
+            "read_order": requested_channels,
+        }
+        report = write_multichannel_capture_report(
+            Path(captures_dir),
+            waveforms,
+            capture_name=capture_name,
+            instrument=instrument,
+            status=status,
+            screen_image=screen_image,
+            screen_image_format="png",
+            screenshot_method=resolved_screenshot_method,
+            operation=operation,
+        )
+        result = {
+            "transport": transport,
+            "resource": resolved_resource,
+            "instrument": instrument,
+            "channels": requested_channels,
+            **wait_metadata,
+            "trigger_timeout_s": trigger_timeout_s,
+            "poll_interval_s": poll_interval_s,
+            "alignment": report["alignment"],
+            "channel_results": report["channel_results"],
+            "event_coherence": operation["event_coherence"],
+            "capture_trigger_statuses": capture_trigger_statuses,
+            "status_before": status_before,
+            "status": status,
+            "run_after_capture_requested": run_after_capture,
+            "run_after_capture": (
+                run_after_capture
+                and restore_error is None
+                and status_after_restore is not None
+                and status_after_restore.get("trigger_status") != "STOP"
+            ),
+            "files": report["files"],
+            "note": (
+                "One SINGLE acquisition reached STOP, and each selected channel "
+                "was read sequentially from that frozen event. The scope remains "
+                "stopped unless run_after_capture was explicitly requested."
+            ),
+        }
+        if resolved_screenshot_method:
+            result["screenshot_method"] = resolved_screenshot_method
+        if screenshot_error:
+            result["screenshot_error"] = screenshot_error
+        if status_after_restore is not None:
+            result["status_after_restore"] = status_after_restore
+        if restore_error:
+            result["restore_error"] = restore_error
+        return result
+
     report = write_capture_report(
         Path(captures_dir),
         waveform,
@@ -1104,7 +1214,7 @@ def scope_capture_single(
         "transport": transport,
         "resource": resolved_resource,
         "instrument": instrument,
-        "channel": channel,
+        "channel": primary_channel,
         **wait_metadata,
         "trigger_timeout_s": trigger_timeout_s,
         "poll_interval_s": poll_interval_s,

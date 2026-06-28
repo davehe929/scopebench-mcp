@@ -37,7 +37,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_lan_static`: configure static LAN settings, send `:LAN:APPLy`, and return LAN readback status.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_control`: run, stop, or single-shot acquisition, then wait briefly and read back status.
-- `scope_capture_single`: arm one bounded single-trigger acquisition, save evidence after STOP, and optionally restore RUN with readback.
+- `scope_capture_single`: arm one bounded single-trigger acquisition, save one or more displayed channels from the same STOP event, and optionally restore RUN with readback.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_acquire_memory`: acquire bounded RAW stopped-memory waveform evidence and save files without returning raw arrays.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
@@ -124,7 +124,7 @@ or verify the neighbor table before trusting a LAN result.
 8. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
 9. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
 10. Use `scope_control` when acquisition state needs to be explicit before another operation.
-11. Use `scope_capture_single` when one triggered event and its evidence are needed. Choose a bounded timeout and decide explicitly whether acquisition should resume.
+11. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
 12. Use `scope_screenshot` when the user only needs to inspect the current screen.
 13. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
 14. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
@@ -148,6 +148,10 @@ Use `scope_capture_single` for a one-event workflow:
 
 - it verifies single sweep mode and waits for STOP with a bounded timeout
 - success saves bounded waveform and optional screen evidence
+- `channels=[1, 2, ...]` arms once, reads each displayed channel while STOP is
+  maintained, and returns common alignment plus per-channel files
+- multi-channel transfer is sequential readout of one frozen acquisition, not
+  simultaneous transport reads
 - timeout sends STOP and deliberately saves no waveform
 - success leaves STOP unless `run_after_capture=True` was explicitly requested
 - inspect `state_transitions`, `timed_out`, and `status_after_restore` instead of

@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import re
 import struct
 import zlib
@@ -105,6 +106,114 @@ def write_capture_report(
         encoding="utf-8",
     )
     return report
+
+
+def write_multichannel_capture_report(
+    root: Path,
+    waveforms: list[Waveform],
+    *,
+    capture_name: str | None = None,
+    instrument: dict[str, str] | None = None,
+    status: dict[str, str] | None = None,
+    screen_image: bytes | None = None,
+    screen_image_format: str = "png",
+    screenshot_method: str | None = None,
+    operation: dict | None = None,
+) -> dict:
+    if len(waveforms) < 2:
+        raise ValueError("A multichannel capture requires at least two waveforms.")
+
+    channels = [waveform.channel for waveform in waveforms]
+    if len(set(channels)) != len(channels):
+        raise ValueError("Multichannel capture waveforms must use unique channels.")
+
+    first = waveforms[0]
+    points = len(first.volts)
+    x_increment_s = first.x_increment_s
+    time_span_s = first.time_span_s
+    for waveform in waveforms[1:]:
+        if len(waveform.volts) != points:
+            raise ValueError("Multichannel waveforms must contain the same point count.")
+        if not math.isclose(waveform.x_increment_s, x_increment_s, rel_tol=1e-12):
+            raise ValueError("Multichannel waveforms must use the same X increment.")
+        if not math.isclose(waveform.time_span_s, time_span_s, rel_tol=1e-12):
+            raise ValueError("Multichannel waveforms must cover the same time span.")
+
+    directory = root / (
+        capture_name or default_multichannel_capture_name(first.resource, channels)
+    )
+    directory.mkdir(parents=True, exist_ok=True)
+    metadata_path = directory / "metadata.json"
+    screen_path = directory / f"screen.{screen_image_format.lower()}"
+
+    channel_results: list[dict] = []
+    for waveform in waveforms:
+        channel_directory = directory / f"ch{waveform.channel}"
+        csv_path = channel_directory / "waveform.csv"
+        preview_path = channel_directory / "preview.png"
+        write_waveform_csv(csv_path, waveform)
+        render_waveform_preview_png(preview_path, waveform)
+        channel_results.append(
+            {
+                "channel": waveform.channel,
+                "points": len(waveform.volts),
+                "time_span_s": waveform.time_span_s,
+                "x_increment_s": waveform.x_increment_s,
+                "summary": waveform_summary(waveform),
+                "source": {
+                    "resource": waveform.resource,
+                    "preamble": waveform.preamble,
+                },
+                "files": {
+                    "waveform_csv": str(csv_path),
+                    "preview_image": str(preview_path),
+                },
+            }
+        )
+
+    screen_image_path = None
+    if screen_image is not None:
+        screen_path.write_bytes(screen_image)
+        screen_image_path = str(screen_path)
+
+    files = {
+        "directory": str(directory),
+        "metadata": str(metadata_path),
+        "screen_image": screen_image_path,
+    }
+    alignment = {
+        "points": points,
+        "x_increment_s": x_increment_s,
+        "time_span_s": time_span_s,
+    }
+    metadata = {
+        "schema_version": 1,
+        "capture_type": "multichannel_waveform",
+        "instrument": instrument or {},
+        "status": status or {},
+        "channels": channels,
+        "alignment": alignment,
+        "channel_results": channel_results,
+        "files": files,
+    }
+    if screen_image_path is not None:
+        metadata["screen_image"] = {
+            "format": screen_image_format.lower(),
+            "method": screenshot_method or "",
+            "path": screen_image_path,
+        }
+    if operation is not None:
+        metadata["operation"] = operation
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "channels": channels,
+        "alignment": alignment,
+        "channel_results": channel_results,
+        "files": files,
+    }
 
 
 def write_screenshot_report(
@@ -296,6 +405,14 @@ def default_capture_name(waveform: Waveform) -> str:
     resource = re.sub(r"[^A-Za-z0-9]+", "_", waveform.resource).strip("_").lower()
     resource_part = resource[:32] if resource else "scope"
     return f"{timestamp}_{resource_part}_ch{waveform.channel}"
+
+
+def default_multichannel_capture_name(resource: str, channels: list[int]) -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    resource_part = re.sub(r"[^A-Za-z0-9]+", "_", resource).strip("_").lower()
+    resource_part = resource_part or "scope"
+    channel_part = "_".join(f"ch{channel}" for channel in channels)
+    return f"{timestamp}_{resource_part}_{channel_part}"
 
 
 def default_screenshot_name(resource: str = "") -> str:
