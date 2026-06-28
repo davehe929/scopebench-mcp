@@ -36,6 +36,14 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `release_dry_run_20260627.md`
   Local pre-release dry-run record for the verified USB+LAN MVP checkpoint.
 
+- `release_notes_v0.2.0.md`
+  Release notes for multi-channel observation, synchronized evidence, Router
+  LAN validation, and optional WebControl.
+
+- `release_dry_run_20260628_v0.2.0.md`
+  Final local package, test, hardware-claim, and public-tree dry run for
+  v0.2.0.
+
 ## Examples
 
 - `../examples/mcp_client_config.json`

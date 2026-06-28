@@ -108,8 +108,11 @@ separate releases:
 - `v0.1.0`: verified DHO804D USB/VISA and LAN TCP SCPI MVP, MCP tools,
   screenshots, capture reports, measurements, configuration, acquisition
   control, and bounded stopped-memory capture.
-- `v0.2.0`: optional LAN WebControl support if its browser-control path proves
-  stable enough for a public compatibility claim.
+- `v0.2.0`: verified multi-channel measurements, timing and cursor readback,
+  synchronized multi-channel SINGLE evidence, Router LAN topology, and optional
+  LAN WebControl capture/input.
+- `v0.3.0`: bounded chunked deep-memory evidence, statistical measurement
+  sessions, and pulse-width trigger composition.
 - `v1.0.0`: stable documented release with a broader tested compatibility
   matrix.
 

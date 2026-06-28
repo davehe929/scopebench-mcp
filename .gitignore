@@ -17,6 +17,9 @@ output/playwright/
 .private/
 docs/vendor/
 
+# Local patch scratch file
+/diff.patch
+
 # Local environment
 .env
 .env.*
