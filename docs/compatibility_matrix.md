@@ -18,6 +18,32 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 
 ## Validation Log
 
+### 2026-06-28 - DHO804D USB Multi-Channel Measurement Smoke Test
+
+Validated the multi-channel measurement tools over USB/VISA with CH1 and CH2
+connected to the same probe-compensation square wave. A protected exact-length
+`display_png` screenshot confirmed two enabled, stable, nearly coincident
+traces before the text queries.
+
+Independent channel results were valid on both channels:
+
+- frequency `1 kHz`, period `1 ms`, and duty ratio `0.5`
+- CH1 Vpp/RMS approximately `0.30924 V` / `0.21011 V`
+- CH2 Vpp/RMS approximately `0.31583 V` / `0.21109 V`
+- reported rise/fall time `4.2857 us` on both channels
+
+Two-source timing results for CH1 as A and CH2 as B:
+
+- RF delay `-499.29 us`, FR delay `+499.29 us`
+- RF phase `-179.74 deg`, FR phase `+179.74 deg`
+- RR/FF delay and phase returned the DHO sentinel `9.9E37` for the nearly
+  coincident same-edge signals and were correctly reported as `valid: false`
+
+All eight documented timing commands were accepted. Final `*IDN?` and status
+queries succeeded, with trigger status still `TD`. The read-only measurement
+tools did not change instrument settings. LAN parity remains part of Router LAN
+Smoke.
+
 ### 2026-06-28 - DHO804D USB Absolute Position Control Smoke Test
 
 Validated the existing absolute position controls over USB/VISA with

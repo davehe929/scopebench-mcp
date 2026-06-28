@@ -150,6 +150,20 @@ the active volts/div setting, while horizontal limits depend on the main
 timebase and RUN/STOP state. The instrument error queue and query readback are
 the source of truth. Relative nudge operations remain out of scope.
 
+### Multi-Channel Measurements
+
+Keep independent channel measurements and cross-channel timing explicit.
+`scope_measure(channels=[...])` repeats the existing concise measurement query
+for an ordered set of unique analog channels while preserving the original
+single-channel response when `channels` is omitted. It does not claim a frozen
+shared event.
+
+`scope_measure_timing` maps documented DHO800 RR/RF/FR/FF delay and phase items
+to two explicit, different analog sources. Both paths validate all channels and
+measurement names before transport I/O, return raw plus parsed values, and keep
+instrument sentinel values visible. Same-event waveform evidence belongs to a
+separate synchronized multi-channel SINGLE workflow.
+
 ## USB Transport Decision
 
 The existing verified USB path uses Windows `visa64.dll` via `ctypes`. Keep this path working because it has already been tested with the DHO804D.

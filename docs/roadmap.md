@@ -238,6 +238,16 @@ vertical and horizontal offsets with the original state restored afterward.
 LAN parity is deferred to Router LAN Smoke. Dynamic range enforcement remains
 instrument-side because it depends on scale and acquisition state.
 
+Current multi-channel measurement status: `scope_measure` accepts an ordered
+`channels` list while preserving the original single-channel response, and
+`scope_measure_timing` supports all documented RR/RF/FR/FF delay and phase
+variants for two different analog channels. Fake/no-hardware tests,
+implementation, documentation, and DHO804D USB/VISA smoke are complete. The
+same-source smoke produced valid RF/FR half-period results while coincident
+RR/FF items returned explicit invalid sentinels. LAN parity is deferred to
+Router LAN Smoke. Synchronized multi-channel waveform capture remains a
+separate task.
+
 ### v0.3.0 - Advanced Acquisition And Analog Triggering
 
 Goal: collect stronger analog evidence over time and from deep records.

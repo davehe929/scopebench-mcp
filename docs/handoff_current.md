@@ -31,6 +31,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_trigger`
   - `scope_configure_acquisition`
   - `scope_measure`
+  - `scope_measure_timing`
   - `scope_cursor_measure`
   - `scope_configure_lan_static`
   - `scope_autoscale`
@@ -87,6 +88,17 @@ This file records the current state of the `scope-mcp` implementation so future 
   - USB/VISA hardware smoke test passed on DHO804D serial `DHO8N282100201`.
     Current bench signal state returned `9.9000E+37` sentinel values, correctly
     reported as `valid: false`, with no SCPI errors.
+- Multi-channel measurement local implementation:
+  - `scope_measure(channels=[...])` returns ordered independent measurement
+    results and preserves the original single-channel response when omitted.
+  - `scope_measure_timing` supports documented RR/RF/FR/FF delay and phase
+    variants between two different analog channels.
+  - Inputs validate before transport I/O. Fake/no-hardware tests, docs, and
+    DHO804D USB/VISA smoke are complete. RF/FR returned valid half-period and
+    180-degree values on same-source traces; coincident RR/FF returned explicit
+    invalid sentinels. LAN parity is deferred to Router LAN Smoke.
+  - DHO800 duty-cycle values are ratios (`0.5` means 50%), not values already
+    scaled in percent.
 - `scope_autoscale` local implementation:
   - Requires explicit `confirm_physical_setup=True` before changing settings.
   - Runs DHO800 waveform auto setup with `:AUToset`, waits briefly, checks the

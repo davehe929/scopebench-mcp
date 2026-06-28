@@ -274,9 +274,16 @@ Use instrument-side measurement when possible, such as frequency, period, Vpp, m
 
 Inputs:
 
-- channel
+- channel: compatibility input for the original single-channel response
+- channels: optional ordered list of unique analog channels; when supplied,
+  the response contains `channels` and ordered `channel_results`
 - measurements: optional list. Defaults to `frequency`, `period`, `vpp`, `mean`, `rms`, and `duty`.
 - standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+`channels` takes precedence over `channel`. This remains a sequence of concise
+instrument-side queries and does not claim that values were computed from one
+frozen acquisition. Use synchronized multi-channel SINGLE capture when the
+same physical event must be preserved as waveform evidence.
 
 Implemented aliases:
 
@@ -291,6 +298,26 @@ Implemented aliases:
 - `negative_duty`
 - `rise_time`
 - `fall_time`
+
+The DHO800 returns `PDUTy` and `NDUTy` as pulse-width/period ratios. Their unit
+is therefore `ratio`; for example, `0.5` means 50%, not 0.5%.
+
+### `scope_measure_timing`
+
+Read DHO800 two-source edge timing measurements without changing settings.
+
+Inputs:
+
+- source_channel_a and source_channel_b: different analog channels from 1 to 4
+- measurements: optional list, defaulting to `rr_delay` and `rr_phase`
+- standard target fields
+
+Supported measurements are `rr_delay`, `rf_delay`, `fr_delay`, `ff_delay`,
+`rr_phase`, `rf_phase`, `fr_phase`, and `ff_phase`. Delay values use seconds;
+phase values use degrees. The command shape is
+`:MEASure:ITEM? <item>,CHANnel<a>,CHANnel<b>`. Under the DHO800 definition, a
+negative delay means source A's selected edge occurs after source B's selected
+edge. Invalid/sentinel values remain explicit and inconclusive.
 
 The tool is read-only. It should not configure the scope or add measurements to
 the front-panel measurement table. It queries instrument-side measurement values

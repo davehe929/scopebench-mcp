@@ -26,6 +26,7 @@ from scope_mcp.tool_handlers import (
     scope_identify,
     scope_list,
     scope_measure,
+    scope_measure_timing,
     scope_screenshot,
     scope_status,
     scope_webcontrol_status,
@@ -66,7 +67,7 @@ def make_responses() -> dict[str, str]:
         ":MEASure:ITEM? VPP,CHANnel1": "2.500000E+00",
         ":MEASure:ITEM? VAVG,CHANnel1": "1.000000E-01",
         ":MEASure:ITEM? VRMS,CHANnel1": "7.070000E-01",
-        ":MEASure:ITEM? PDUTy,CHANnel1": "5.000000E+01",
+        ":MEASure:ITEM? PDUTy,CHANnel1": "5.000000E-01",
         ":MEASure:ITEM? RTIMe,CHANnel1": "9.900000E+37",
         ":CURSor:MODE?": "MAN",
         ":CURSor:MANual:TYPE?": "TIME",
@@ -325,7 +326,8 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(result["channel"], 1)
         self.assertEqual(result["measurements"]["frequency"]["value"], 1000.0)
         self.assertEqual(result["measurements"]["frequency"]["unit"], "Hz")
-        self.assertEqual(result["measurements"]["duty"]["value"], 50.0)
+        self.assertEqual(result["measurements"]["duty"]["value"], 0.5)
+        self.assertEqual(result["measurements"]["duty"]["unit"], "ratio")
         self.assertNotIn("instrument", result)
 
     def test_scope_measure_accepts_custom_measurements_and_serial(self) -> None:
@@ -347,6 +349,73 @@ class ToolHandlerTests(unittest.TestCase):
                 ":MEASure:ITEM? VPP,CHANnel1",
             ],
         )
+
+    def test_scope_measure_reads_multiple_channels(self) -> None:
+        responses = make_responses() | {
+            ":MEASure:ITEM? FREQuency,CHANnel2": "2.000000E+03",
+            ":MEASure:ITEM? VPP,CHANnel2": "1.250000E+00",
+        }
+        transport = FakeTransport(responses)
+        result = scope_measure(
+            channels=[1, 2],
+            measurements=["frequency", "vpp"],
+            transport_factory=lambda target: transport,
+        )
+        self.assertEqual(result["channels"], [1, 2])
+        self.assertEqual(
+            result["channel_results"][0]["measurements"]["frequency"]["value"],
+            1000.0,
+        )
+        self.assertEqual(
+            result["channel_results"][1]["measurements"]["frequency"]["value"],
+            2000.0,
+        )
+        self.assertEqual(
+            transport.commands,
+            [
+                ":MEASure:ITEM? FREQuency,CHANnel1",
+                ":MEASure:ITEM? VPP,CHANnel1",
+                ":MEASure:ITEM? FREQuency,CHANnel2",
+                ":MEASure:ITEM? VPP,CHANnel2",
+            ],
+        )
+
+    def test_scope_measure_timing_returns_two_source_values(self) -> None:
+        responses = make_responses() | {
+            ":MEASure:ITEM? RRDelay,CHANnel1,CHANnel2": "2.500000E-6",
+            ":MEASure:ITEM? RRPHase,CHANnel1,CHANnel2": "9.000000E+1",
+        }
+        result = scope_measure_timing(
+            source_channel_a=1,
+            source_channel_b=2,
+            measurements=["rr_delay", "rr_phase"],
+            serial="SN123",
+            transport_factory=lambda target: FakeTransport(responses),
+        )
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["source_channel_a"], 1)
+        self.assertEqual(result["source_channel_b"], 2)
+        self.assertEqual(result["measurements"]["rr_delay"]["value"], 2.5e-6)
+        self.assertEqual(result["measurements"]["rr_phase"]["unit"], "deg")
+
+    def test_multichannel_measurements_validate_before_transport_open(self) -> None:
+        opened: list[dict] = []
+
+        def factory(target):
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        with self.assertRaisesRegex(ValueError, "channels must not be empty"):
+            scope_measure(channels=[], transport_factory=factory)
+        with self.assertRaisesRegex(ValueError, "Duplicate channel"):
+            scope_measure(channels=[1, 1], transport_factory=factory)
+        with self.assertRaisesRegex(ValueError, "different channels"):
+            scope_measure_timing(
+                source_channel_a=2,
+                source_channel_b=2,
+                transport_factory=factory,
+            )
+        self.assertEqual(opened, [])
 
     def test_scope_cursor_measure_returns_structured_readback(self) -> None:
         transport = FakeTransport(make_responses())

@@ -28,6 +28,7 @@ from scope_mcp.drivers.rigol_dho import (
     control_acquisition,
     identify,
     read_measurements,
+    read_timing_measurements,
     read_lan_status,
     read_memory_waveform,
     read_screen_waveform,
@@ -35,6 +36,9 @@ from scope_mcp.drivers.rigol_dho import (
     validate_single_wait_options,
     validate_cursor_options,
     validate_position_offset,
+    validate_measurement_channels,
+    validate_measurement_names,
+    validate_timing_measurement_request,
 )
 from scope_mcp.transports.base import BaseTransport
 from scope_mcp.transports.tcp import TCPTransport
@@ -632,6 +636,7 @@ def scope_configure_acquisition(
 def scope_measure(
     *,
     channel: int = 1,
+    channels: list[int] | None = None,
     measurements: list[str] | None = None,
     transport: str = "usb",
     resource: str | None = None,
@@ -642,6 +647,8 @@ def scope_measure(
     transport_factory: TransportFactory | None = None,
     resource_lister: ResourceLister | None = None,
 ) -> dict:
+    selected_channels = validate_measurement_channels(channel, channels)
+    normalized_measurements = validate_measurement_names(measurements)
     target = _target_dict(
         transport=transport,
         resource=resource,
@@ -652,16 +659,80 @@ def scope_measure(
     )
     with open_transport(target, transport_factory, resource_lister) as scope:
         instrument = _identify_if_requested(scope, serial)
-        values = read_measurements(
-            scope,
-            channel=channel,
+        channel_results = [
+            {
+                "channel": selected_channel,
+                "measurements": read_measurements(
+                    scope,
+                    channel=selected_channel,
+                    measurements=normalized_measurements,
+                ),
+            }
+            for selected_channel in selected_channels
+        ]
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    if channels is None:
+        result = {
+            "transport": transport,
+            "resource": resolved_resource,
+            "channel": selected_channels[0],
+            "measurements": channel_results[0]["measurements"],
+        }
+    else:
+        result = {
+            "transport": transport,
+            "resource": resolved_resource,
+            "channels": selected_channels,
+            "channel_results": channel_results,
+        }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
+def scope_measure_timing(
+    *,
+    source_channel_a: int,
+    source_channel_b: int,
+    measurements: list[str] | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    source_channel_a, source_channel_b, normalized_measurements = (
+        validate_timing_measurement_request(
+            source_channel_a=source_channel_a,
+            source_channel_b=source_channel_b,
             measurements=measurements,
+        )
+    )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        values = read_timing_measurements(
+            scope,
+            source_channel_a=source_channel_a,
+            source_channel_b=source_channel_b,
+            measurements=normalized_measurements,
         )
         resolved_resource = getattr(scope, "resource", resource) or ""
     result = {
         "transport": transport,
         "resource": resolved_resource,
-        "channel": channel,
+        "source_channel_a": source_channel_a,
+        "source_channel_b": source_channel_b,
         "measurements": values,
     }
     if instrument is not None:

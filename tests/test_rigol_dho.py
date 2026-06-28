@@ -20,6 +20,7 @@ from scope_mcp.drivers.rigol_dho import (
     arm_single_and_wait,
     identify,
     read_measurements,
+    read_timing_measurements,
     read_lan_status,
     read_memory_waveform,
     read_screen_waveform,
@@ -387,6 +388,54 @@ class RigolDhoDriverTests(unittest.TestCase):
                 channel=1,
                 measurements=["not_a_measurement"],
             )
+
+    def test_read_timing_measurements_queries_two_sources(self) -> None:
+        transport = FakeTransport(
+            {
+                ":MEASure:ITEM? RRDelay,CHANnel1,CHANnel2": "2.500000E-6",
+                ":MEASure:ITEM? FFPHase,CHANnel1,CHANnel2": "9.000000E+1",
+            }
+        )
+        result = read_timing_measurements(
+            transport,
+            source_channel_a=1,
+            source_channel_b=2,
+            measurements=["rr_delay", "ff-phase"],
+        )
+        self.assertEqual(result["rr_delay"]["value"], 2.5e-6)
+        self.assertEqual(result["rr_delay"]["unit"], "s")
+        self.assertEqual(result["ff_phase"]["value"], 90.0)
+        self.assertEqual(result["ff_phase"]["unit"], "deg")
+        self.assertEqual(
+            transport.commands,
+            [
+                ":MEASure:ITEM? RRDelay,CHANnel1,CHANnel2",
+                ":MEASure:ITEM? FFPHase,CHANnel1,CHANnel2",
+            ],
+        )
+
+    def test_timing_measurements_validate_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "source_channel_b"):
+            read_timing_measurements(
+                transport,
+                source_channel_a=1,
+                source_channel_b=5,
+            )
+        with self.assertRaisesRegex(ValueError, "different channels"):
+            read_timing_measurements(
+                transport,
+                source_channel_a=1,
+                source_channel_b=1,
+            )
+        with self.assertRaisesRegex(ValueError, "Unsupported timing measurement"):
+            read_timing_measurements(
+                transport,
+                source_channel_a=1,
+                source_channel_b=2,
+                measurements=["frequency"],
+            )
+        self.assertEqual(transport.commands, [])
 
     def test_configure_manual_time_cursors_and_read_back(self) -> None:
         transport = FakeTransport(

@@ -273,6 +273,7 @@ def create_server():
     @mcp.tool()
     def scope_measure(
         channel: int = 1,
+        channels: list[int] | None = None,
         measurements: list[str] | None = None,
         transport: str = "usb",
         resource: str | None = None,
@@ -281,10 +282,37 @@ def create_server():
         port: int = 5555,
         timeout_ms: int = 5000,
     ) -> dict:
-        """Read instrument-side measurement values without changing settings."""
+        """Read one or more channels without changing instrument settings."""
 
         return tool_handlers.scope_measure(
             channel=channel,
+            channels=channels,
+            measurements=measurements,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_measure_timing(
+        source_channel_a: int,
+        source_channel_b: int,
+        measurements: list[str] | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Read two-channel edge delay and phase measurements."""
+
+        return tool_handlers.scope_measure_timing(
+            source_channel_a=source_channel_a,
+            source_channel_b=source_channel_b,
             measurements=measurements,
             transport=transport,
             resource=resource,

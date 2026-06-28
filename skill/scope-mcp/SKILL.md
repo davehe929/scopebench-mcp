@@ -31,7 +31,8 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_timebase`: configure main timebase scale and offset.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
-- `scope_measure`: read concise instrument-side measurements without changing settings.
+- `scope_measure`: read concise instrument-side measurements from one or more channels without changing settings.
+- `scope_measure_timing`: read two-channel edge delay and phase without changing settings.
 - `scope_cursor_measure`: set or inspect manual/track cursors and return structured time/voltage deltas.
 - `scope_configure_lan_static`: configure static LAN settings, send `:LAN:APPLy`, and return LAN readback status.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
@@ -118,15 +119,16 @@ or verify the neighbor table before trusting a LAN result.
      current scale and acquisition state
    - do not emulate repeated front-panel knob nudges when an absolute setting
      is available
-6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle.
-7. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
-8. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
-9. Use `scope_control` when acquisition state needs to be explicit before another operation.
-10. Use `scope_capture_single` when one triggered event and its evidence are needed. Choose a bounded timeout and decide explicitly whether acquisition should resume.
-11. Use `scope_screenshot` when the user only needs to inspect the current screen.
-12. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-13. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-14. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle from one or more channels.
+7. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
+8. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
+9. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
+10. Use `scope_control` when acquisition state needs to be explicit before another operation.
+11. Use `scope_capture_single` when one triggered event and its evidence are needed. Choose a bounded timeout and decide explicitly whether acquisition should resume.
+12. Use `scope_screenshot` when the user only needs to inspect the current screen.
+13. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+14. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+15. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -172,6 +174,16 @@ Use `scope_measure` for quick numerical checks:
 - Vpp, min/max, mean, or RMS voltage
 - duty cycle
 - rise/fall time when the signal and instrument can measure it reliably
+
+DHO800 duty-cycle values are ratios: `0.5` means 50%. Do not interpret the raw
+value as an already scaled percentage.
+
+Pass `channels=[1, 2, ...]` for independent per-channel values. This does not
+freeze one shared event. Use `scope_measure_timing` for the DHO800's built-in
+RR/RF/FR/FF delay or phase calculation between two enabled signal channels.
+For delay, a negative result means source A's selected edge occurs after source
+B's selected edge. Use synchronized multi-channel SINGLE capture when waveform
+evidence from one physical event is required.
 
 Treat invalid or sentinel measurement values as inconclusive. Do not turn a
 failed instrument measurement into a confident claim.

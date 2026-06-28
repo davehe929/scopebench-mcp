@@ -319,11 +319,22 @@ MEASUREMENT_ITEMS = {
     "mean": ("VAVG", "V"),
     "average": ("VAVG", "V"),
     "rms": ("VRMS", "V"),
-    "duty": ("PDUTy", "%"),
-    "positive_duty": ("PDUTy", "%"),
-    "negative_duty": ("NDUTy", "%"),
+    "duty": ("PDUTy", "ratio"),
+    "positive_duty": ("PDUTy", "ratio"),
+    "negative_duty": ("NDUTy", "ratio"),
     "rise_time": ("RTIMe", "s"),
     "fall_time": ("FTIMe", "s"),
+}
+
+TIMING_MEASUREMENT_ITEMS = {
+    "rr_delay": ("RRDelay", "s"),
+    "rf_delay": ("RFDelay", "s"),
+    "fr_delay": ("FRDelay", "s"),
+    "ff_delay": ("FFDelay", "s"),
+    "rr_phase": ("RRPHase", "deg"),
+    "rf_phase": ("RFPHase", "deg"),
+    "fr_phase": ("FRPHase", "deg"),
+    "ff_phase": ("FFPHase", "deg"),
 }
 
 DEFAULT_MEASUREMENTS = [
@@ -334,6 +345,8 @@ DEFAULT_MEASUREMENTS = [
     "rms",
     "duty",
 ]
+
+DEFAULT_TIMING_MEASUREMENTS = ["rr_delay", "rr_phase"]
 
 LAN_STATUS_QUERIES = [
     ("status", ":LAN:STATus?"),
@@ -354,13 +367,94 @@ def read_measurements(
     channel: int,
     measurements: list[str] | None = None,
 ) -> dict[str, dict[str, object]]:
-    requested = measurements or DEFAULT_MEASUREMENTS
+    channel = _validate_analog_channel(channel, "channel")
+    requested = validate_measurement_names(measurements)
     results: dict[str, dict[str, object]] = {}
     with scope.locked():
-        for name in requested:
-            key = _normalize_measurement_name(name)
+        for key in requested:
             item, unit = MEASUREMENT_ITEMS[key]
             raw = scope.query(f":MEASure:ITEM? {item},CHANnel{channel}")
+            value, valid = _parse_measurement_value(raw)
+            results[key] = {
+                "value": value,
+                "unit": unit,
+                "raw": raw,
+                "valid": valid,
+                "scpi_item": item,
+            }
+    return results
+
+
+def validate_measurement_names(measurements: list[str] | None) -> list[str]:
+    requested = measurements or DEFAULT_MEASUREMENTS
+    return [_normalize_measurement_name(name) for name in requested]
+
+
+def validate_measurement_channels(
+    channel: int,
+    channels: list[int] | None,
+) -> list[int]:
+    if channels is None:
+        return [_validate_analog_channel(channel, "channel")]
+    if not channels:
+        raise ValueError("channels must not be empty.")
+    normalized: list[int] = []
+    for item in channels:
+        item = _validate_analog_channel(item, "channels item")
+        if item in normalized:
+            raise ValueError(f"Duplicate channel {item} in channels.")
+        normalized.append(item)
+    return normalized
+
+
+def validate_timing_measurement_request(
+    *,
+    source_channel_a: int,
+    source_channel_b: int,
+    measurements: list[str] | None,
+) -> tuple[int, int, list[str]]:
+    source_channel_a = _validate_analog_channel(
+        source_channel_a,
+        "source_channel_a",
+    )
+    source_channel_b = _validate_analog_channel(
+        source_channel_b,
+        "source_channel_b",
+    )
+    if source_channel_a == source_channel_b:
+        raise ValueError("Timing measurements require two different channels.")
+    requested = measurements or DEFAULT_TIMING_MEASUREMENTS
+    normalized: list[str] = []
+    for name in requested:
+        key = name.replace("-", "_").strip().lower()
+        if key not in TIMING_MEASUREMENT_ITEMS:
+            raise ValueError(f"Unsupported timing measurement {name!r}.")
+        normalized.append(key)
+    return source_channel_a, source_channel_b, normalized
+
+
+def read_timing_measurements(
+    scope: BaseTransport,
+    *,
+    source_channel_a: int,
+    source_channel_b: int,
+    measurements: list[str] | None = None,
+) -> dict[str, dict[str, object]]:
+    source_channel_a, source_channel_b, requested = (
+        validate_timing_measurement_request(
+            source_channel_a=source_channel_a,
+            source_channel_b=source_channel_b,
+            measurements=measurements,
+        )
+    )
+    results: dict[str, dict[str, object]] = {}
+    with scope.locked():
+        for key in requested:
+            item, unit = TIMING_MEASUREMENT_ITEMS[key]
+            raw = scope.query(
+                f":MEASure:ITEM? {item},"
+                f"CHANnel{source_channel_a},CHANnel{source_channel_b}"
+            )
             value, valid = _parse_measurement_value(raw)
             results[key] = {
                 "value": value,

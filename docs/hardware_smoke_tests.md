@@ -113,6 +113,32 @@ The tool should return one entry per requested measurement. Invalid or
 unavailable instrument-side measurements should be reported with `valid: False`
 instead of being treated as confident values.
 
+Multi-channel and two-source timing smoke tests require CH1 and CH2 to carry
+known, related signals. For the simplest validation, connect both probes to the
+same low-voltage probe-compensation square-wave output and confirm both channels
+are enabled and visibly stable before running:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channels=[1,2], measurements=['frequency','vpp','rms'], serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_measure_timing; print(scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=['rr_delay','rf_delay','fr_delay','ff_delay','rr_phase','rf_phase','fr_phase','ff_phase'], serial='DHO8N282100201'))"
+```
+
+Each channel result should be present and structurally valid. With both probes
+on the same source, RR/FF delay and phase should be near zero within probe and
+channel skew; RF/FR should be near half a period or 180 degrees. Record raw
+values and validity rather than imposing a universal tolerance. A negative
+delay means source A's selected edge occurs after source B's selected edge.
+These queries do not modify settings and do not replace synchronized SINGLE
+waveform evidence.
+
+Verified on 2026-06-28 against DHO804D firmware `00.01.05` over USB/VISA. Both
+channels returned valid `1 kHz`, `1 ms`, Vpp, RMS, duty-ratio, and edge-time
+values. RF/FR returned approximately half-period and 180-degree results. The
+nearly coincident RR/FF items returned `9.9E37` and were correctly marked
+invalid. Final identity/status queries succeeded and acquisition remained
+active.
+
 MCP handler autoscale smoke test:
 
 Only run this after the human operator confirms the physical probing and signal
