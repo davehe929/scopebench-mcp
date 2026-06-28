@@ -88,7 +88,6 @@ Downloaded vendor PDFs/CHM files may be stored under `.private/docs/vendor/` for
 - `docs/project_brief_zh.md` - Chinese project brief and memory
 - `docs/roadmap.md` - implementation roadmap
 - `docs/development_plan.md` - technical decisions, milestones, and task plan
-- `docs/idea_bank.md` - early ideas not yet promoted to implementation commitments
 - `docs/mcp_tool_design.md` - MCP tool design draft
 - `docs/open_source_release_strategy.md` - private-development/public-release policy and Apache-2.0 decision
 - `docs/compatibility_matrix.md` - verified/planned hardware support
@@ -101,6 +100,29 @@ Downloaded vendor PDFs/CHM files may be stored under `.private/docs/vendor/` for
 
 Local-only handoff notes, commercial notes, and downloaded vendor manuals may exist under `.private/`. They are not part of the public repository.
 
+Every new project should create and maintain these three local-only
+project-memory files under `.private/docs/` from the beginning:
+
+- `idea_bank.md` - ideas not yet promoted to roadmap commitments
+- `technical_debt.md` - known shortcuts, risks, and deferred cleanup
+- `lessons_learned.md` - reusable engineering and hardware-validation lessons
+
+Keep their contents out of public documentation and commits. Promote only a
+specific decision or user-facing fact into public docs when it becomes part of
+the supported project contract.
+
+Maintenance rules:
+
+- Idea Bank is not a roadmap. An idea records a possibility, not a commitment,
+  priority, milestone, or promise to implement it.
+- Technical debt is not an automatic schedule. Recording debt makes its cost
+  and risk visible; it enters a roadmap only after an explicit prioritization
+  decision.
+- Lessons learned should capture reusable evidence and changed practice, not a
+  chronological activity log.
+- Review all three files at task and release boundaries. Promote only selected
+  outcomes into tracked plans or public documentation.
+
 ## Development Notes
 
 Prefer small, testable steps:
@@ -112,4 +134,3 @@ Prefer small, testable steps:
 5. Improve skill guidance after tools exist.
 
 When adding code, keep outputs structured and agent-friendly.
-

@@ -297,6 +297,5 @@ The current project intent, planning, verified assets, and future direction are 
 - `docs/project_brief_zh.md` for the Chinese project brief.
 - `docs/roadmap.md` for implementation order.
 - `docs/development_plan.md` for technical decisions and implementation tasks.
-- `docs/idea_bank.md` for early ideas that are not yet roadmap commitments.
 - `docs/mcp_tool_design.md` for the MCP tool draft.
 - `docs/open_source_release_strategy.md` for the private-development/public-release policy and Apache-2.0 decision.

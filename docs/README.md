@@ -13,9 +13,6 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `development_plan.md`
   Goals, architecture, technical decisions, milestones, and open questions for implementation.
 
-- `idea_bank.md`
-  Early ideas that are not yet decisions, roadmap commitments, or stable requirements.
-
 - `mcp_tool_design.md`
   MCP tool names, inputs, and response-shape draft.
 
