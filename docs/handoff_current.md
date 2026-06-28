@@ -52,8 +52,8 @@ This file records the current state of the `scope-mcp` implementation so future 
     opening a transport and return structured requested/actual position data.
   - Position fake/no-hardware tests, docs, and DHO804D USB/VISA smoke are
     complete. Negative, positive, and zero offsets matched readback; original
-    channel/timebase state was restored. LAN parity is deferred to Router LAN
-    Smoke.
+    channel/timebase state was restored. X1 Pro router LAN parity later passed
+    with temporary values and full restoration.
 - Task 3 screenshot local implementation:
   - Standalone `scope_screenshot` writes `metadata.json` and `screen.png` without waveform CSV.
   - `scope_acquire_screen` still treats screenshot failure as non-fatal for waveform capture.
@@ -96,7 +96,8 @@ This file records the current state of the `scope-mcp` implementation so future 
   - Inputs validate before transport I/O. Fake/no-hardware tests, docs, and
     DHO804D USB/VISA smoke are complete. RF/FR returned valid half-period and
     180-degree values on same-source traces; coincident RR/FF returned explicit
-    invalid sentinels. LAN parity is deferred to Router LAN Smoke.
+    invalid sentinels. X1 Pro router LAN parity later passed with matching
+    results.
   - DHO800 duty-cycle values are ratios (`0.5` means 50%), not values already
     scaled in percent.
 - `scope_autoscale` local implementation:
@@ -153,7 +154,8 @@ This file records the current state of the `scope-mcp` implementation so future 
     track modes. Cleanup restored cursor OFF and CH2 disabled.
   - A screenshot attempted during smoke exposed a USB extra-read regression.
     The transport fix is locally tested and hardware revalidated; see
-    `docs/compatibility_matrix.md`. LAN cursor parity awaits Router LAN Smoke.
+    `docs/compatibility_matrix.md`. Manual time cursor parity later passed over
+    the X1 Pro router LAN path.
 - `scope_configure_lan_static` local implementation:
   - Requires explicit `confirm_network_change=True` before changing network
     settings.
@@ -289,11 +291,20 @@ Current local status:
   STOP after each channel read, and writes one event index with per-channel
   evidence. DHO804D USB/VISA smoke passed with 1000 aligned CH1/CH2 points,
   identical edge indices, STOP after both reads, a valid shared screenshot, and
-  restored `TD`. LAN parity is deferred to Router LAN Smoke.
+  restored `TD`. X1 Pro router LAN parity also passed with `WAIT -> STOP`,
+  identical CH1/CH2 edge indices, clean consecutive binary blocks, and restored
+  `TD`.
 - `scope_cursor_measure` fake/no-hardware tests, implementation, documentation,
-  and USB/VISA manual/track hardware smoke: complete. LAN parity is deferred to
-  Router LAN Smoke.
+  and USB/VISA manual/track hardware smoke: complete. Manual time cursor LAN
+  parity passed through the X1 Pro router path and was restored to OFF.
 - Task 4 LAN hardware smoke test: complete for DHO804D direct static Ethernet after USB-assisted `:LAN:APPLy`; raw TCP SCPI is verified on port `5555`, including MCP parity smoke across configuration, measurement, control, screenshot, screen waveform, and stopped memory capture tools.
+- Router LAN Smoke: complete with the PC on X1 Pro Wi-Fi
+  (`192.168.42.199/24`) and DHO804D wired to the router
+  (`192.168.42.3/24`). ARP matched `00:19:AF:9E:BE:98`; ports 80 and 5555,
+  SCPI identity/status, measurements, timing, position, cursor, RUN/STOP,
+  screenshots, screen waveform, synchronized multi-channel SINGLE, and
+  read-only WebControl capture passed. Static LAN settings survived
+  power-off/power-on. No WAN exposure was configured.
 - Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`; WebControl W1 and W2 committed as `f8a3ab4` and `fe65d46`.
 
 Current WebControl checkpoint:

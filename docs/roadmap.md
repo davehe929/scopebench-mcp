@@ -227,15 +227,16 @@ Goal: reliably observe and compare signals from the same physical event.
 
 Current cursor status: fake/no-hardware tests, implementation, documentation,
 and DHO804D USB/VISA manual/track smoke are complete. Track readback includes a
-verified 0.5-second settle delay. LAN parity is deferred to Router LAN Smoke;
-the task is committed as `8d0427c`.
+verified 0.5-second settle delay. Manual time cursor parity passed through the
+X1 Pro router LAN path; the task is committed as `8d0427c`.
 
 Current position-control status: the existing absolute `offset_v` and
 `offset_s` paths now validate finite inputs before transport I/O and return
 structured requested/actual readback. Fake/no-hardware tests and documentation
 are complete. DHO804D USB/VISA smoke passed for negative, positive, and zero
 vertical and horizontal offsets with the original state restored afterward.
-LAN parity is deferred to Router LAN Smoke. Dynamic range enforcement remains
+Temporary vertical and horizontal offset changes also passed over the X1 Pro
+router LAN path and were restored. Dynamic range enforcement remains
 instrument-side because it depends on scale and acquisition state.
 
 Current multi-channel measurement status: `scope_measure` accepts an ordered
@@ -244,8 +245,8 @@ Current multi-channel measurement status: `scope_measure` accepts an ordered
 variants for two different analog channels. Fake/no-hardware tests,
 implementation, documentation, and DHO804D USB/VISA smoke are complete. The
 same-source smoke produced valid RF/FR half-period results while coincident
-RR/FF items returned explicit invalid sentinels. LAN parity is deferred to
-Router LAN Smoke.
+RR/FF items returned explicit invalid sentinels. LAN parity passed through the
+X1 Pro router path with matching behavior.
 
 Current synchronized capture status: fake/no-hardware tests, implementation,
 MCP schema, and documentation are complete. `scope_capture_single` now accepts
@@ -254,18 +255,22 @@ single-channel behavior. It arms once, reads each selected displayed channel
 while STOP remains verified, and writes an event-level evidence index with
 per-channel waveform files. DHO804D USB/VISA smoke passed with aligned CH1/CH2
 square-wave evidence, identical threshold-transition indices, STOP confirmed
-after each transfer, and verified RUN restoration. Router LAN parity remains
-deferred to Router LAN Smoke.
+after each transfer, and verified RUN restoration. X1 Pro router LAN parity
+also passed with the same aligned edge indices and verified RUN restoration.
+
+Current router LAN status: complete with a Beirui Pgyer X1 Pro. The PC used
+Wi-Fi at `192.168.42.199`, the DHO804D used wired Ethernet at static
+`192.168.42.3`, and the router gateway was `192.168.42.1`. Source-bound ping,
+ARP/MAC identity, raw SCPI port `5555`, HTTP WebControl, configuration,
+measurement, cursor, screenshot, waveform, and synchronized multi-channel
+SINGLE paths passed. Static scope settings survived power-off/power-on, and a
+read-only WebControl browser session decoded a valid `1024 x 600` panel. Ports
+`80` and `5555` remain LAN-only; no WAN mapping was configured.
 
 ### v0.3.0 - Advanced Acquisition And Analog Triggering
 
 Goal: collect stronger analog evidence over time and from deep records.
 
-- Add bounded statistical measurement sessions with explicit start/read/reset
-  semantics for current, minimum, maximum, average, standard deviation, and
-  count. Avoid long blocking MCP calls by default.
-- Add pulse-width trigger configuration and compose it with bounded SINGLE
-  capture.
 - Extend the existing stopped RAW memory capture into intentional deep-memory
   capture:
   - query actual available record depth
@@ -274,6 +279,11 @@ Goal: collect stronger analog evidence over time and from deep records.
   - enforce explicit point, timeout, and disk-use limits
   - generate small downsampled previews and complete metadata
   - verify USB/LAN parity before increasing public limits
+- Add bounded statistical measurement sessions with explicit start/read/reset
+  semantics for current, minimum, maximum, average, standard deviation, and
+  count. Avoid long blocking MCP calls by default.
+- Add pulse-width trigger configuration and compose it with bounded SINGLE
+  capture. Use deep-memory evidence when screen points are insufficient.
 
 Deep memory belongs here rather than in the protocol milestone because it is a
 transport and evidence foundation that later bus analysis can reuse.

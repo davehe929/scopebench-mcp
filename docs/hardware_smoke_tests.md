@@ -100,7 +100,28 @@ value is accepted exactly.
 Verified on 2026-06-28 against DHO804D firmware `00.01.05` over USB/VISA. All
 six negative/positive/zero requests matched readback, and the original
 channel/timebase settings plus active acquisition state were restored. LAN
-position parity remains scheduled for Router LAN Smoke.
+position parity later passed through the X1 Pro router path with temporary
+vertical/horizontal offsets and full state restoration.
+
+Router LAN Smoke was completed on 2026-06-28 with a Beirui Pgyer X1 Pro. The
+PC joined the router over Wi-Fi at `192.168.42.199/24`; the DHO804D used wired
+Ethernet at static `192.168.42.3/24`, with gateway `192.168.42.1`. The address
+was outside the router DHCP pool and survived a later instrument
+power-off/power-on.
+
+Verified paths through the router:
+
+- source-bound ping and ARP/MAC identity
+- raw SCPI on port 5555 and WebControl on port 80
+- identity/status, measurements, timing, temporary positions, cursor, and
+  RUN/STOP with state restoration
+- standalone screenshot and screen waveform plus screenshot
+- synchronized CH1/CH2 SINGLE with `WAIT -> STOP`, STOP after both reads,
+  identical edge indices, and restored `TD`
+- read-only WebControl `1024 x 600` panel capture with decoded keyframes
+
+Port 5025 did not accept a connection. No DMZ, UPnP exposure, WAN port mapping,
+or remote WebControl input was used for this smoke test.
 
 MCP handler measurement smoke test:
 

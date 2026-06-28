@@ -3,8 +3,8 @@
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
 | RIGOL | DHO800 | DHO804D | USB VISA | Verified manually | `*IDN?`, targeting, status, configuration, acquisition control, bounded single-trigger capture including synchronized multi-channel evidence, manual/track cursor measurement, autoscale, instrument-side measurements, screen waveform capture, stopped memory capture, screenshot, and MCP handler capture report tested. |
-| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet works after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Single-trigger waveform plus screenshot evidence is verified. Port `5025` refused connections on the tested unit. |
-| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. |
+| RIGOL | DHO800 | DHO804D | LAN TCP SCPI | Verified manually | Direct static Ethernet and X1 Pro Wi-Fi-to-wired routing work after USB-assisted LAN configuration and `:LAN:APPLy`; raw SCPI is reachable on port `5555`. Configuration, measurement, cursor, screenshot, waveform, and synchronized multi-channel SINGLE evidence are verified. Port `5025` did not accept connections on the tested unit. |
+| RIGOL | DHO800 | DHO804D | LAN HTTP WebControl | Input and capture verified | Port `80` discovery, Playwright capture of the `1024 x 600` canvas, click, touch tap, and drag passed with before/after evidence. Read-only capture also passed through the X1 Pro router topology. |
 | RIGOL | DHO900 | TBD | USB/LAN | Planned | Likely similar command set; needs hardware verification. |
 
 ## Verified DHO804D
@@ -17,6 +17,39 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 ```
 
 ## Validation Log
+
+### 2026-06-28 - DHO804D X1 Pro Router LAN Smoke Test
+
+Validated the intended wireless bench topology with a Beirui Pgyer X1 Pro:
+
+```text
+PC Wi-Fi:        192.168.42.199/24
+Router gateway:  192.168.42.1
+DHO804D wired:   192.168.42.3/24
+DHO804D MAC:     00:19:AF:9E:BE:98
+```
+
+The DHO804D static address, mask, gateway, and manual mode were applied through
+USB with `:LAN:APPLy`. After a later power-off/power-on, USB readback still
+reported the same settings and `CONNECTED`. Source-bound ping returned without
+loss, ARP matched the expected instrument MAC, and ports 80 and 5555 accepted
+connections from the PC WLAN address. Port 5025 did not accept a connection.
+
+LAN SCPI parity passed for identity/status, independent multi-channel
+measurements, two-source timing, temporary vertical/horizontal offsets, manual
+cursor readback, and RUN/STOP. All temporary settings were restored, the error
+queue was clear, and final trigger status was `TD`.
+
+Binary evidence passed for standalone screenshot, screen waveform plus
+screenshot, and synchronized CH1/CH2 SINGLE capture. The multi-channel capture
+observed `WAIT -> STOP`, kept STOP through both waveform reads, restored RUN,
+and produced identical rising indices `[1, 501]` and falling indices
+`[251, 751]` for both channels.
+
+WebControl returned HTTP 200 and the expected RIGOL page. A read-only Microsoft
+Edge session decoded 83 video packets and 12 keyframes, then saved a valid
+`1024 x 600` remote-panel image. No pointer or touch input was sent. The router
+has no WAN mapping for instrument ports 80 or 5555.
 
 ### 2026-06-28 - DHO804D USB Synchronized Multi-Channel SINGLE Smoke Test
 
@@ -41,7 +74,7 @@ CH2 rising:  [1, 501]    falling: [251, 751]
 
 The shared screenshot and both previews showed the expected aligned square
 waves. `run_after_capture=True` restored acquisition, with final trigger status
-`TD`. LAN parity remains part of Router LAN Smoke.
+`TD`. Router LAN parity later passed as recorded above.
 
 ### 2026-06-28 - DHO804D USB Multi-Channel Measurement Smoke Test
 
@@ -66,8 +99,8 @@ Two-source timing results for CH1 as A and CH2 as B:
 
 All eight documented timing commands were accepted. Final `*IDN?` and status
 queries succeeded, with trigger status still `TD`. The read-only measurement
-tools did not change instrument settings. LAN parity remains part of Router LAN
-Smoke.
+tools did not change instrument settings. Router LAN parity later passed as
+recorded above.
 
 ### 2026-06-28 - DHO804D USB Absolute Position Control Smoke Test
 
@@ -82,7 +115,7 @@ structured requested/actual readback:
 
 The original state was restored afterward: CH1 `50 mV/div`, approximately
 `-149.217 mV` offset, main timebase `200 us/div`, zero horizontal offset, and
-trigger status `TD`. LAN parity remains part of Router LAN Smoke.
+trigger status `TD`. Router LAN parity later passed as recorded above.
 
 ### 2026-06-28 - USB Screenshot Terminator Regression
 
@@ -129,7 +162,8 @@ returned the final values on its first response.
 Track source selection automatically enabled CH2 as documented. Test cleanup
 restored cursor mode `OFF` and CH2 display `0`. Final `*IDN?` returned the
 expected DHO804D identity, trigger status was `TD`, and both error-queue checks
-were empty. LAN cursor parity remains scheduled for Router LAN Smoke.
+were empty. Manual time cursor parity later passed through the X1 Pro router
+LAN path.
 
 ### 2026-06-27 - DHO804D USB/LAN Single-Trigger Capture Smoke Test
 
