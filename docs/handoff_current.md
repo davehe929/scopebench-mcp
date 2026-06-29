@@ -6,6 +6,8 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 - Working branch: `codex/chunked-deep-capture`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
+- Package version: `0.3.0`; final release commit and local
+  `scope-mcp-v0.3.0` tag are pending.
 
 ## Implemented
 
@@ -328,6 +330,12 @@ Current local status:
   transport with common `3.2 ns` X increment, valid previews, clean STOP/error
   checks, and restoration to the original 10k plus `TD` state. The 1M public
   hard cap remains unchanged.
+- v0.3.0 D3 `scope_capture_pulse`: strict pulse configuration, same-session
+  bounded SINGLE capture, optional same-event chunked RAW memory, partial
+  progress handling, and USB/LAN hardware parity are complete. The release
+  candidate passed 147 tests in both project and bundled Python environments;
+  package/schema/public-tree checks are recorded in
+  `docs/release_dry_run_20260629_v0.3.0.md`.
 - `scope_control` fake/no-hardware tests, docs, and USB/VISA RUN/STOP hardware smoke test: complete.
 - `scope_capture_single` fake/no-hardware tests, implementation, documentation, and USB/LAN hardware smoke tests: complete.
 - Synchronized multi-channel `scope_capture_single(channels=[...])` fake tests,

@@ -337,6 +337,10 @@ Task/commit boundaries for this milestone:
 3. D3 pulse-width trigger configuration composed with bounded SINGLE capture.
 4. Release dry-run, version update, release notes, and local v0.3.0 tag.
 
+Implementation status: D1, D2, and D3 are complete. Package version, release
+notes, final no-hardware verification, and public-tree dry run are complete;
+the release commit and local tag close the milestone.
+
 ### v0.4.0 - Digital Bus Decode
 
 Goal: return concise structured protocol evidence instead of relying only on a

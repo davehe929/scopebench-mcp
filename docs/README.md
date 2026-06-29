@@ -47,6 +47,14 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
   Final local package, test, hardware-claim, and public-tree dry run for
   v0.2.0.
 
+- `release_notes_v0.3.0.md`
+  Release notes for bounded deep-memory capture, statistical measurement
+  sessions, pulse-width-triggered evidence, and client/platform compatibility.
+
+- `release_dry_run_20260629_v0.3.0.md`
+  Final local package, test, schema, hardware-claim, compatibility, and
+  public-tree dry run for v0.3.0.
+
 ## Examples
 
 - `../examples/mcp_client_config.json`
