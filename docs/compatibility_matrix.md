@@ -775,3 +775,26 @@ restored; final trigger readback was `TD`.
 This validates the 250k three-chunk workflow on the tested model and
 transports. The public hard cap remains 1M points; larger captures are not yet
 claimed as verified.
+
+### 2026-06-29 - DHO804D Statistical Measurement USB/LAN Parity
+
+Validated `scope_measure_statistics` with CH1 Vpp against DHO804D serial
+`DHO8N282100201`, firmware `00.01.05`, over USB/VISA and router LAN TCP SCPI
+port 5555.
+
+- Baseline statistics display was OFF and configured `COUNt` was 1000.
+- `start` enabled statistics, opened VPP on CH1, reset global history, and
+  returned immediately with display/count readback.
+- A later `read` returned valid current, minimum, maximum, average, standard
+  deviation, and accumulated `CNT` fields with correct units.
+- USB accumulated 47 samples in the first window; LAN accumulated 35. These
+  were separate time windows and are not compared as one event.
+- Global `reset` succeeded. The next separate read returned 21 samples over USB
+  and 9 over LAN because acquisition continued between calls; zero is not a
+  required post-reset readback.
+- `stop` restored statistics display OFF on both transports, configured count
+  remained 1000, and acquisition remained active with final `TD` readback.
+- Start/reset/stop passed SCPI error-queue checks.
+
+The statistics state is instrument-global. Concurrent front-panel or remote
+clients can reconfigure or reset it between calls.

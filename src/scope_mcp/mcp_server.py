@@ -297,6 +297,34 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_measure_statistics(
+        action: str,
+        channel: int = 1,
+        measurement: str = "frequency",
+        sample_count: int = 1000,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Start, read, reset, or stop bounded measurement statistics."""
+
+        return tool_handlers.scope_measure_statistics(
+            action=action,
+            channel=channel,
+            measurement=measurement,
+            sample_count=sample_count,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_measure_timing(
         source_channel_a: int,
         source_channel_b: int,

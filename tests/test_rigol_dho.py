@@ -14,6 +14,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_channel,
     configure_cursor_measurement,
     configure_lan_static,
+    configure_measurement_statistics,
     configure_timebase,
     configure_trigger,
     control_acquisition,
@@ -21,6 +22,7 @@ from scope_mcp.drivers.rigol_dho import (
     identify,
     prepare_memory_waveform_capture,
     read_measurements,
+    read_measurement_statistics,
     read_timing_measurements,
     read_lan_status,
     read_memory_waveform,
@@ -459,6 +461,142 @@ class RigolDhoDriverTests(unittest.TestCase):
                 channel=1,
                 measurements=["not_a_measurement"],
             )
+
+    def test_start_measurement_statistics_configures_fresh_session(self) -> None:
+        transport = FakeTransport(
+            {
+                ":MEASure:STATistic:DISPlay?": "1",
+                ":MEASure:STATistic:COUNt?": "1000",
+                ":SYSTem:ERRor?": '0,"No error"',
+            }
+        )
+
+        result = configure_measurement_statistics(
+            transport,
+            action="start",
+            channel=1,
+            measurement="vpp",
+            sample_count=1000,
+        )
+
+        self.assertTrue(result["display_enabled"])
+        self.assertEqual(result["configured_count"], 1000)
+        self.assertEqual(result["measurement"], "vpp")
+        self.assertEqual(result["reset_scope"], "all_active_statistics")
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":MEASure:STATistic:COUNt 1000",
+                ":MEASure:STATistic:ITEM VPP,CHANnel1",
+                ":MEASure:STATistic:DISPlay ON",
+                ":MEASure:STATistic:RESet",
+                ":MEASure:STATistic:DISPlay?",
+                ":MEASure:STATistic:COUNt?",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_read_measurement_statistics_returns_six_result_types(self) -> None:
+        transport = FakeTransport(
+            {
+                ":MEASure:STATistic:DISPlay?": "1",
+                ":MEASure:STATistic:COUNt?": "1000",
+                ":MEASure:STATistic:ITEM? CURRent,VPP,CHANnel1": "3.000000E-1",
+                ":MEASure:STATistic:ITEM? MINimum,VPP,CHANnel1": "2.900000E-1",
+                ":MEASure:STATistic:ITEM? MAXimum,VPP,CHANnel1": "3.100000E-1",
+                ":MEASure:STATistic:ITEM? AVERages,VPP,CHANnel1": "3.010000E-1",
+                ":MEASure:STATistic:ITEM? DEViation,VPP,CHANnel1": "2.000000E-3",
+                ":MEASure:STATistic:ITEM? CNT,VPP,CHANnel1": "2.500000E+2",
+            }
+        )
+
+        result = read_measurement_statistics(
+            transport,
+            channel=1,
+            measurement="vpp",
+        )
+
+        self.assertEqual(result["configured_count"], 1000)
+        self.assertEqual(result["statistics"]["current"]["value"], 0.3)
+        self.assertEqual(result["statistics"]["minimum"]["unit"], "V")
+        self.assertEqual(result["statistics"]["maximum"]["value"], 0.31)
+        self.assertEqual(result["statistics"]["average"]["value"], 0.301)
+        self.assertEqual(result["statistics"]["stddev"]["value"], 0.002)
+        self.assertEqual(result["statistics"]["count"]["value"], 250)
+        self.assertEqual(result["statistics"]["count"]["unit"], "count")
+        self.assertEqual(
+            transport.commands,
+            [
+                ":MEASure:STATistic:DISPlay?",
+                ":MEASure:STATistic:COUNt?",
+                ":MEASure:STATistic:ITEM? CURRent,VPP,CHANnel1",
+                ":MEASure:STATistic:ITEM? MINimum,VPP,CHANnel1",
+                ":MEASure:STATistic:ITEM? MAXimum,VPP,CHANnel1",
+                ":MEASure:STATistic:ITEM? AVERages,VPP,CHANnel1",
+                ":MEASure:STATistic:ITEM? DEViation,VPP,CHANnel1",
+                ":MEASure:STATistic:ITEM? CNT,VPP,CHANnel1",
+            ],
+        )
+
+    def test_measurement_statistics_reset_and_stop_are_explicit(self) -> None:
+        reset_transport = FakeTransport(
+            {
+                ":MEASure:STATistic:DISPlay?": "1",
+                ":MEASure:STATistic:COUNt?": "1000",
+                ":SYSTem:ERRor?": '0,"No error"',
+            }
+        )
+        stop_transport = FakeTransport(
+            {
+                ":MEASure:STATistic:DISPlay?": "0",
+                ":MEASure:STATistic:COUNt?": "1000",
+                ":SYSTem:ERRor?": '0,"No error"',
+            }
+        )
+
+        reset = configure_measurement_statistics(
+            reset_transport,
+            action="reset",
+            channel=1,
+            measurement="frequency",
+            sample_count=1000,
+        )
+        stopped = configure_measurement_statistics(
+            stop_transport,
+            action="stop",
+            channel=1,
+            measurement="frequency",
+            sample_count=1000,
+        )
+
+        self.assertEqual(reset["reset_scope"], "all_active_statistics")
+        self.assertFalse(stopped["display_enabled"])
+        self.assertIn(":MEASure:STATistic:RESet", reset_transport.commands)
+        self.assertEqual(
+            stop_transport.commands[1],
+            ":MEASure:STATistic:DISPlay OFF",
+        )
+
+    def test_measurement_statistics_validates_before_io(self) -> None:
+        transport = FakeTransport()
+        with self.assertRaisesRegex(ValueError, "action"):
+            configure_measurement_statistics(
+                transport,
+                action="wait",
+                channel=1,
+                measurement="vpp",
+                sample_count=1000,
+            )
+        with self.assertRaisesRegex(ValueError, "sample_count"):
+            configure_measurement_statistics(
+                transport,
+                action="start",
+                channel=1,
+                measurement="vpp",
+                sample_count=1,
+            )
+        self.assertEqual(transport.commands, [])
 
     def test_read_timing_measurements_queries_two_sources(self) -> None:
         transport = FakeTransport(

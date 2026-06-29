@@ -139,6 +139,7 @@ The initial MCP tools are:
 - `scope_configure_trigger`
 - `scope_configure_acquisition`
 - `scope_measure`
+- `scope_measure_statistics`
 - `scope_measure_timing`
 - `scope_cursor_measure`
 - `scope_configure_lan_static`
@@ -184,14 +185,22 @@ Typical workflow:
 5. `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0.002, serial="...")`
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
 7. `scope_measure(channels=[1, 2], measurements=["frequency", "vpp", "rms"], serial="...")` for concise independent values from multiple channels; keep `channel=1` for the original single-channel response.
-8. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
-9. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
-10. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-11. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
-12. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
-13. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-14. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-15. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+8. `scope_measure_statistics(action="start", channel=1, measurement="vpp", sample_count=1000, serial="...")`, followed later by `action="read"`, for a bounded instrument-side min/max/average/stddev/count snapshot. Use `reset` and `stop` explicitly.
+9. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
+10. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
+11. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
+12. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
+13. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
+14. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+15. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+16. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+
+`scope_measure_statistics` never waits for `sample_count` acquisitions inside
+one MCP call. `start` configures one measurement, enables statistics, and
+resets history globally; `read` immediately returns current, minimum, maximum,
+average, standard deviation, and accumulated count; `reset` also clears all
+active statistics; `stop` disables the statistics display. The state is global
+to the instrument, so coordinate with other front-panel or remote users.
 
 Capture tools save large evidence to files and return paths plus concise JSON.
 When an offset is supplied, the channel and timebase configuration tools return

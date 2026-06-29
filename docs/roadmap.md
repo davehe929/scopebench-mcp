@@ -290,6 +290,15 @@ Goal: collect stronger analog evidence over time and from deep records.
 - Add bounded statistical measurement sessions with explicit start/read/reset
   semantics for current, minimum, maximum, average, standard deviation, and
   count. Avoid long blocking MCP calls by default.
+  - implementation and hardware status: complete; fake/no-hardware tests,
+    immediate start/read/reset/stop actions, MCP schema, documentation, and
+    DHO804D USB/VISA plus router LAN smoke passed
+  - CH1 Vpp returned valid current/minimum/maximum/average/deviation/count on
+    both transports; reset restarted accumulation, and the original statistics
+    OFF/count 1000 state plus active acquisition were restored
+  - `COUNt` is the configured statistics window while `CNT` is the accumulated
+    result; start/reset clear history instrument-wide and the tool does not
+    wait for the configured window inside one call
 - Add pulse-width trigger configuration and compose it with bounded SINGLE
   capture. Use deep-memory evidence when screen points are insufficient.
 

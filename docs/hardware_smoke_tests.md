@@ -160,6 +160,41 @@ nearly coincident RR/FF items returned `9.9E37` and were correctly marked
 invalid. Final identity/status queries succeeded and acquisition remained
 active.
 
+Bounded measurement statistics smoke test:
+
+1. Record the current statistics display state and configured count.
+2. Start CH1 Vpp statistics with `sample_count=1000`; verify display/count
+   readback and no SCPI error.
+3. Let the scope acquire normally, then call `read` and inspect current,
+   minimum, maximum, average, standard deviation, and accumulated count.
+4. Call `reset`, then read again to confirm a fresh bounded snapshot.
+5. Call `stop` in a `finally` path and restore the original configured count or
+   display state if it differed.
+6. Repeat the same sequence over LAN; do not compare the numerical extrema
+   across separate time windows as if they were one event.
+
+Example calls:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='start', channel=1, measurement='vpp', sample_count=1000, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='read', channel=1, measurement='vpp', serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='reset', channel=1, measurement='vpp', serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='stop', channel=1, measurement='vpp', serial='DHO8N282100201'))"
+```
+
+Verified on 2026-06-29 against DHO804D firmware `00.01.05` over USB/VISA and
+router LAN TCP SCPI port 5555. Baseline statistics state was display OFF with
+configured count 1000. CH1 Vpp `start` enabled display and returned count
+readback 1000. After one second, USB returned 47 accumulated samples and LAN
+returned 35; current, minimum, maximum, average, deviation, and count were all
+valid with correct V/count units. Reset passed on both transports and the next
+separate read showed fresh accumulation (21 over USB and 9 over LAN). A reset
+does not promise a zero count at the next call because acquisition continues
+between connections. Mutating actions passed SCPI error-queue checks. Finally,
+statistics display was restored OFF, configured count remained 1000, and
+acquisition remained active with `TD` readback.
+
 MCP handler autoscale smoke test:
 
 Only run this after the human operator confirms the physical probing and signal

@@ -164,6 +164,22 @@ measurement names before transport I/O, return raw plus parsed values, and keep
 instrument sentinel values visible. Same-event waveform evidence belongs to a
 separate synchronized multi-channel SINGLE workflow.
 
+### Bounded Statistical Measurements
+
+Keep statistics as explicit instrument state rather than a blocking MCP
+operation. `scope_measure_statistics` exposes `start`, `read`, `reset`, and
+`stop`. Start configures one single-channel item and a bounded 2..100000 count
+window, enables display, and resets history without waiting. Read returns one
+immediate snapshot containing current, minimum, maximum, average, standard
+deviation, and accumulated count. Reset is documented as global to all active
+statistics; start performs the same global reset to establish a fresh window.
+Stop disables the display.
+
+Validate action, channel, item, and count before transport I/O. Preserve raw
+responses and sentinel validity independently for every statistic. Do not add
+an implicit sleep, polling loop, background worker, or process-local session
+identifier; callers choose when to request another snapshot.
+
 That workflow extends `scope_capture_single` with optional `channels`. The
 single-channel call remains compatible. Multi-channel calls require at least
 two unique displayed channels, arm once, verify STOP after every sequential

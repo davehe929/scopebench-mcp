@@ -32,6 +32,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements from one or more channels without changing settings.
+- `scope_measure_statistics`: explicitly start, read, reset, or stop one instrument-side statistical measurement without a long blocking call.
 - `scope_measure_timing`: read two-channel edge delay and phase without changing settings.
 - `scope_cursor_measure`: set or inspect manual/track cursors and return structured time/voltage deltas.
 - `scope_configure_lan_static`: configure static LAN settings, send `:LAN:APPLy`, and return LAN readback status.
@@ -120,15 +121,16 @@ or verify the neighbor table before trusting a LAN result.
    - do not emulate repeated front-panel knob nudges when an absolute setting
      is available
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle from one or more channels.
-7. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
-8. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
-9. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
-10. Use `scope_control` when acquisition state needs to be explicit before another operation.
-11. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
-12. Use `scope_screenshot` when the user only needs to inspect the current screen.
-13. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-14. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-15. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+7. Use `scope_measure_statistics` when drift, extrema, or jitter over multiple acquisitions matter. Start, return, and read later; do not simulate a long synchronous session.
+8. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
+9. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
+10. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
+11. Use `scope_control` when acquisition state needs to be explicit before another operation.
+12. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
+13. Use `scope_screenshot` when the user only needs to inspect the current screen.
+14. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+15. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+16. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -191,6 +193,12 @@ evidence from one physical event is required.
 
 Treat invalid or sentinel measurement values as inconclusive. Do not turn a
 failed instrument measurement into a confident claim.
+
+For statistical measurements, distinguish configured `sample_count` from the
+returned accumulated `count`. `start` and `reset` return immediately; call
+`read` later for a snapshot. Remember that both start and reset clear all active
+instrument statistics, and stop disables the shared statistics display, so
+coordinate with other users of the front panel or remote interfaces.
 
 Use small point counts first, such as `1000` or `2000`, unless the user asks for
 more detail. Large or deep-memory captures should be intentional and saved to

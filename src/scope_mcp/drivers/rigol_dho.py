@@ -353,6 +353,17 @@ DEFAULT_MEASUREMENTS = [
 
 DEFAULT_TIMING_MEASUREMENTS = ["rr_delay", "rr_phase"]
 
+MEASUREMENT_STATISTIC_TYPES = [
+    ("current", "CURRent"),
+    ("minimum", "MINimum"),
+    ("maximum", "MAXimum"),
+    ("average", "AVERages"),
+    ("stddev", "DEViation"),
+    ("count", "CNT"),
+]
+
+_MEASUREMENT_STATISTIC_ACTIONS = {"start", "read", "reset", "stop"}
+
 LAN_STATUS_QUERIES = [
     ("status", ":LAN:STATus?"),
     ("dhcp", ":LAN:DHCP?"),
@@ -388,6 +399,168 @@ def read_measurements(
                 "scpi_item": item,
             }
     return results
+
+
+def validate_measurement_statistics_request(
+    *,
+    action: str,
+    channel: int,
+    measurement: str,
+    sample_count: int,
+) -> tuple[str, int, str, int]:
+    normalized_action = action.replace("-", "_").strip().lower()
+    if normalized_action not in _MEASUREMENT_STATISTIC_ACTIONS:
+        raise ValueError("action must be one of: start, read, reset, stop.")
+    normalized_channel = _validate_analog_channel(channel, "channel")
+    normalized_measurement = _normalize_measurement_name(measurement)
+    if normalized_action == "start" and (
+        isinstance(sample_count, bool)
+        or not isinstance(sample_count, int)
+        or not 2 <= sample_count <= 100_000
+    ):
+        raise ValueError("sample_count must be an integer from 2 to 100000.")
+    return (
+        normalized_action,
+        normalized_channel,
+        normalized_measurement,
+        sample_count,
+    )
+
+
+def configure_measurement_statistics(
+    scope: BaseTransport,
+    *,
+    action: str,
+    channel: int,
+    measurement: str,
+    sample_count: int = 1000,
+) -> dict[str, object]:
+    action, channel, measurement, sample_count = (
+        validate_measurement_statistics_request(
+            action=action,
+            channel=channel,
+            measurement=measurement,
+            sample_count=sample_count,
+        )
+    )
+    if action == "read":
+        raise ValueError("Use read_measurement_statistics for action='read'.")
+
+    item, unit = MEASUREMENT_ITEMS[measurement]
+    with scope.locked():
+        clear_status(scope)
+        if action == "start":
+            scope.write(f":MEASure:STATistic:COUNt {sample_count}\n")
+            scope.write(
+                f":MEASure:STATistic:ITEM {item},CHANnel{channel}\n"
+            )
+            scope.write(":MEASure:STATistic:DISPlay ON\n")
+            scope.write(":MEASure:STATistic:RESet\n")
+        elif action == "reset":
+            scope.write(":MEASure:STATistic:RESet\n")
+        else:
+            scope.write(":MEASure:STATistic:DISPlay OFF\n")
+
+        display_enabled, configured_count = _read_measurement_statistics_config(
+            scope
+        )
+        errors = read_system_errors(scope)
+        if errors:
+            raise RigolDhoError(
+                "Instrument reported SCPI errors after measurement statistics "
+                f"{action}: " + "; ".join(errors)
+            )
+
+    result: dict[str, object] = {
+        "action": action,
+        "channel": channel,
+        "measurement": measurement,
+        "scpi_item": item,
+        "unit": unit,
+        "display_enabled": display_enabled,
+        "configured_count": configured_count,
+    }
+    if action in {"start", "reset"}:
+        result["reset_scope"] = "all_active_statistics"
+    return result
+
+
+def read_measurement_statistics(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    measurement: str,
+) -> dict[str, object]:
+    _, channel, measurement, _ = validate_measurement_statistics_request(
+        action="read",
+        channel=channel,
+        measurement=measurement,
+        sample_count=1000,
+    )
+    item, unit = MEASUREMENT_ITEMS[measurement]
+    statistics_results: dict[str, dict[str, object]] = {}
+    with scope.locked():
+        display_enabled, configured_count = _read_measurement_statistics_config(
+            scope
+        )
+        for key, result_type in MEASUREMENT_STATISTIC_TYPES:
+            raw = scope.query(
+                f":MEASure:STATistic:ITEM? {result_type},{item},"
+                f"CHANnel{channel}"
+            )
+            value, valid = _parse_measurement_value(raw)
+            result_unit = unit
+            if key == "count":
+                result_unit = "count"
+                if valid and value is not None:
+                    integer_value = int(round(value))
+                    valid = math.isclose(value, integer_value, abs_tol=1e-9)
+                    value = integer_value if valid else value
+            statistics_results[key] = {
+                "value": value,
+                "unit": result_unit,
+                "raw": raw,
+                "valid": valid,
+                "scpi_type": result_type,
+            }
+
+    return {
+        "channel": channel,
+        "measurement": measurement,
+        "scpi_item": item,
+        "unit": unit,
+        "display_enabled": display_enabled,
+        "configured_count": configured_count,
+        "statistics": statistics_results,
+    }
+
+
+def _read_measurement_statistics_config(
+    scope: BaseTransport,
+) -> tuple[bool, int]:
+    display_raw = scope.query(":MEASure:STATistic:DISPlay?").strip().upper()
+    if display_raw not in {"0", "OFF", "1", "ON"}:
+        raise RigolDhoError(
+            f"Instrument returned an invalid statistics display state {display_raw!r}."
+        )
+    display_enabled = display_raw in {"1", "ON"}
+    count_raw = scope.query(":MEASure:STATistic:COUNt?").strip()
+    try:
+        count_value = float(count_raw)
+        configured_count = int(round(count_value))
+    except (ValueError, OverflowError) as exc:
+        raise RigolDhoError(
+            f"Instrument returned an invalid statistic count {count_raw!r}."
+        ) from exc
+    if (
+        not math.isclose(count_value, configured_count, abs_tol=1e-9)
+        or not 2 <= configured_count <= 100_000
+    ):
+        raise RigolDhoError(
+            "Instrument returned statistic count outside 2..100000: "
+            f"{configured_count}."
+        )
+    return display_enabled, configured_count
 
 
 def validate_measurement_names(measurements: list[str] | None) -> list[str]:

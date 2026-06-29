@@ -318,6 +318,35 @@ Implemented aliases:
 The DHO800 returns `PDUTy` and `NDUTy` as pulse-width/period ratios. Their unit
 is therefore `ratio`; for example, `0.5` means 50%, not 0.5%.
 
+### `scope_measure_statistics`
+
+Manage one explicit instrument-side statistical measurement without a long
+blocking MCP call.
+
+Inputs:
+
+- action: `start`, `read`, `reset`, or `stop`
+- channel: CH1 through CH4
+- measurement: one implemented single-channel `scope_measure` item
+- sample_count: configured statistics window from 2 through 100000; used by
+  `start`, default 1000
+- standard target fields
+
+`start` sets `:MEASure:STATistic:COUNt`, opens the selected
+`:MEASure:STATistic:ITEM`, enables statistics display, and resets history.
+The reset is instrument-global, so start clears history for any other active
+statistical items too. It returns immediately. `read` queries display/count
+configuration and returns
+six independent fields using `CURRent`, `MINimum`, `MAXimum`, `AVERages`,
+`DEViation`, and `CNT`. `CNT` is the accumulated sample count; it is distinct
+from the configured `COUNt` window. Invalid sentinel values remain explicit.
+
+`reset` likewise sends the DHO800 global statistics reset and affects all
+active statistical items, not only the measurement named in the request.
+`stop` disables the statistics display. The instrument owns this state; the
+MCP server does not create a hidden in-process session or wait in the
+background.
+
 ### `scope_measure_timing`
 
 Read DHO800 two-source edge timing measurements without changing settings.

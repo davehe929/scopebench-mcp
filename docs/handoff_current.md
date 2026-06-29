@@ -281,6 +281,12 @@ Current local status:
 - Task 1-3 USB/VISA hardware smoke tests: complete on DHO804D serial `DHO8N282100201`.
 - Final USB/VISA MVP smoke test: complete on DHO804D serial `DHO8N282100201`; see `docs/release_dry_run_20260626.md`.
 - `scope_measure` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
+- v0.3.0 D2 `scope_measure_statistics`: fake/no-hardware tests, immediate
+  start/read/reset/stop implementation, MCP schema, documentation, and
+  USB/VISA plus router LAN hardware parity are complete. CH1 Vpp returned all
+  six valid statistic fields on both transports, global reset restarted
+  accumulation, and the baseline statistics OFF/count 1000 plus active
+  acquisition state were restored.
 - `scope_autoscale` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete.
 - `scope_acquire_memory` fake/no-hardware tests, docs, and USB/VISA hardware smoke test: complete. The smoke test explicitly used `stop_before_capture=True` after human confirmation and captured 10000 CH1 RAW memory points.
 - v0.3.0 D1 chunked `scope_acquire_memory`: fake/no-hardware implementation,

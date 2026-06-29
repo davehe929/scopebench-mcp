@@ -26,12 +26,14 @@ from scope_mcp.drivers.rigol_dho import (
     configure_channel,
     configure_cursor_measurement,
     configure_lan_static,
+    configure_measurement_statistics,
     configure_timebase,
     configure_trigger,
     control_acquisition,
     identify,
     prepare_memory_waveform_capture,
     read_measurements,
+    read_measurement_statistics,
     read_timing_measurements,
     read_lan_status,
     read_memory_waveform_chunk,
@@ -43,6 +45,7 @@ from scope_mcp.drivers.rigol_dho import (
     validate_position_offset,
     validate_measurement_channels,
     validate_measurement_names,
+    validate_measurement_statistics_request,
     validate_timing_measurement_request,
 )
 from scope_mcp.models import Waveform
@@ -691,6 +694,71 @@ def scope_measure(
             "channels": selected_channels,
             "channel_results": channel_results,
         }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
+def scope_measure_statistics(
+    *,
+    action: str,
+    channel: int = 1,
+    measurement: str = "frequency",
+    sample_count: int = 1000,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    action, channel, measurement, sample_count = (
+        validate_measurement_statistics_request(
+            action=action,
+            channel=channel,
+            measurement=measurement,
+            sample_count=sample_count,
+        )
+    )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        if action == "read":
+            operation = read_measurement_statistics(
+                scope,
+                channel=channel,
+                measurement=measurement,
+            )
+        else:
+            operation = configure_measurement_statistics(
+                scope,
+                action=action,
+                channel=channel,
+                measurement=measurement,
+                sample_count=sample_count,
+            )
+        resolved_resource = getattr(scope, "resource", resource) or ""
+
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "action": action,
+        **operation,
+        "note": (
+            "Statistics reads are immediate bounded snapshots; start and reset "
+            "return without waiting for the configured sample count. Reset "
+            "clears all active measurement statistics."
+        ),
+    }
     if instrument is not None:
         result["instrument"] = instrument
     return result

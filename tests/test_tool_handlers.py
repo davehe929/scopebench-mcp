@@ -26,6 +26,7 @@ from scope_mcp.tool_handlers import (
     scope_identify,
     scope_list,
     scope_measure,
+    scope_measure_statistics,
     scope_measure_timing,
     scope_screenshot,
     scope_status,
@@ -397,6 +398,71 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertEqual(result["source_channel_b"], 2)
         self.assertEqual(result["measurements"]["rr_delay"]["value"], 2.5e-6)
         self.assertEqual(result["measurements"]["rr_phase"]["unit"], "deg")
+
+    def test_scope_measure_statistics_start_returns_readback(self) -> None:
+        responses = make_responses() | {
+            ":MEASure:STATistic:DISPlay?": "1",
+            ":MEASure:STATistic:COUNt?": "1000",
+        }
+        transport = FakeTransport(responses)
+
+        result = scope_measure_statistics(
+            action="start",
+            channel=1,
+            measurement="vpp",
+            sample_count=1000,
+            serial="SN123",
+            transport_factory=lambda target: transport,
+        )
+
+        self.assertEqual(result["action"], "start")
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["measurement"], "vpp")
+        self.assertTrue(result["display_enabled"])
+        self.assertEqual(result["configured_count"], 1000)
+        self.assertNotIn("statistics", result)
+
+    def test_scope_measure_statistics_read_returns_bounded_snapshot(self) -> None:
+        responses = make_responses() | {
+            ":MEASure:STATistic:DISPlay?": "1",
+            ":MEASure:STATistic:COUNt?": "1000",
+            ":MEASure:STATistic:ITEM? CURRent,FREQuency,CHANnel1": "1.001000E+3",
+            ":MEASure:STATistic:ITEM? MINimum,FREQuency,CHANnel1": "9.990000E+2",
+            ":MEASure:STATistic:ITEM? MAXimum,FREQuency,CHANnel1": "1.003000E+3",
+            ":MEASure:STATistic:ITEM? AVERages,FREQuency,CHANnel1": "1.000500E+3",
+            ":MEASure:STATistic:ITEM? DEViation,FREQuency,CHANnel1": "1.250000E+0",
+            ":MEASure:STATistic:ITEM? CNT,FREQuency,CHANnel1": "2.500000E+2",
+        }
+
+        result = scope_measure_statistics(
+            action="read",
+            channel=1,
+            measurement="frequency",
+            transport_factory=lambda target: FakeTransport(responses),
+        )
+
+        self.assertEqual(result["action"], "read")
+        self.assertEqual(result["statistics"]["current"]["value"], 1001.0)
+        self.assertEqual(result["statistics"]["stddev"]["unit"], "Hz")
+        self.assertEqual(result["statistics"]["count"]["value"], 250)
+        self.assertIn("snapshot", result["note"].lower())
+
+    def test_scope_measure_statistics_validates_before_transport_open(self) -> None:
+        opened: list[dict] = []
+
+        def factory(target):
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        with self.assertRaisesRegex(ValueError, "action"):
+            scope_measure_statistics(action="wait", transport_factory=factory)
+        with self.assertRaisesRegex(ValueError, "sample_count"):
+            scope_measure_statistics(
+                action="start",
+                sample_count=100001,
+                transport_factory=factory,
+            )
+        self.assertEqual(opened, [])
 
     def test_multichannel_measurements_validate_before_transport_open(self) -> None:
         opened: list[dict] = []
