@@ -798,3 +798,104 @@ port 5555.
 
 The statistics state is instrument-global. Concurrent front-panel or remote
 clients can reconfigure or reset it between calls.
+
+### 2026-06-29 - DHO804D Pulse-Width Trigger USB/LAN Parity
+
+Validated the D3a `scope_configure_pulse_trigger` path against DHO804D serial
+`DHO8N282100201`, firmware `00.01.05`.
+
+USB/VISA passed all documented DHO800 pulse-width conditions:
+
+```text
+greater_than: positive, lower 3 us, readback GRE
+less_than:    negative, upper 5 us, readback LESS
+between:      positive, lower 2 us, upper 5 us, readback GLES
+source:       CHAN1
+level:        0.148547 V
+mode:         PULS
+```
+
+Router LAN TCP SCPI port `5555` repeated representative positive
+`greater_than 3 us` configuration with matching semantic and raw readback.
+The instrument answered `*IDN?` after both paths. The original edge trigger
+source, slope, and level were restored through USB, acquisition returned to
+active `TD`, and final USB/LAN status matched. D3a transferred no binary data;
+SINGLE evidence composition remains a separate D3b validation.
+
+### 2026-06-29 - DHO804D Pulse-Width SINGLE USB/LAN Parity
+
+Validated `scope_capture_pulse` on a low-voltage CH1 square wave measured as
+`1 kHz`, `1 ms` period, `50%` positive duty, and about `0.307 Vpp`.
+
+USB/VISA and router LAN TCP SCPI port `5555` both configured positive
+`greater_than 250 us` at `0.148835 V`, read back `PULS/CHAN1/POS/GRE`, and
+observed `WAIT -> STOP`. Each path saved:
+
+```text
+points: 1000
+x_increment_s: 2e-6
+time_span_s: 0.001998
+waveform CSV: valid
+preview PNG: valid
+scope screenshot: valid 1024 x 600
+operation type: pulse_width_single_capture
+```
+
+The separate captures showed the same stable square-wave event. USB returned
+about `0.3072 Vpp`; LAN returned about `0.3021 Vpp`. Both restored active `TD`
+when `run_after_capture=True`, while intentionally retaining pulse trigger.
+
+A USB `greater_than 10 s` case exercised the timeout path: it observed WAIT,
+timed out after `0.5 s`, sent STOP, returned no evidence files, and transferred
+no waveform or screenshot block. The scope answered `*IDN?` after binary
+captures. Final cleanup restored the original edge trigger and active `TD`;
+USB and LAN status matched.
+
+### 2026-06-29 - DHO804D Pulse SINGLE Same-Event Memory Parity
+
+Validated optional `memory_points` on `scope_capture_pulse` over USB/VISA and
+router LAN TCP SCPI port `5555`.
+
+At the original 10k record depth, each transport captured one positive
+`greater_than 250 us` SINGLE event and saved:
+
+```text
+screen points: 1000
+screen x increment: 2 us
+memory points: 10000
+memory chunks: 1
+memory x increment: 400 ns
+memory span: 3.9996 ms
+memory CSV lines: 10001
+screen screenshot: valid 1024 x 600 PNG
+screen/memory event ID: matching
+```
+
+Both screenshots visibly showed stable CH1/CH2 square waves and STOP. The RAW
+memory evidence intentionally used only trigger-source CH1. USB memory summary
+was about `0.3038 Vpp`; LAN was about `0.3021 Vpp` in a separate event.
+
+The scope was then temporarily configured to 1M depth. USB and LAN each saved
+250k source-channel RAW points from one pulse-triggered event:
+
+```text
+available points: 1000000
+chunks: 1..100000, 100001..200000, 200001..250000
+memory x increment: 3.2 ns
+memory span: 799.9968 us
+memory CSV lines: 250001
+metadata complete: true
+preview PNG: valid
+single arm count: 1
+same-event ID: matching
+```
+
+USB memory writing took about `1.50 s`; LAN took about `1.77 s`. Both summaries
+were about `0.3072 Vpp`. Some captures explicitly observed `WAIT -> STOP`; fast
+events that reached a stable immediate STOP used the existing confirmation
+path. Every memory chunk retained STOP and passed its SCPI error check.
+
+All captures restored active `TD` only after requested evidence completed, and
+the instrument answered `*IDN?` after binary transfers. Final cleanup restored
+EDGE trigger, 10k depth, and active acquisition; USB and LAN status matched.
+The public hard cap remains 1M points.

@@ -181,6 +181,204 @@ def configure_trigger(
     _write_checked(scope, commands)
 
 
+def validate_pulse_trigger_options(
+    *,
+    source_channel: int = 1,
+    polarity: str = "positive",
+    condition: str,
+    width_s: float | None = None,
+    lower_width_s: float | None = None,
+    upper_width_s: float | None = None,
+    level_v: float | None = None,
+) -> dict[str, object]:
+    source_channel = _validate_analog_channel(source_channel, "source_channel")
+    try:
+        normalized_polarity = _normalize_choice(polarity, _PULSE_POLARITIES)
+    except (AttributeError, ValueError) as exc:
+        raise ValueError("polarity must be one of: positive, negative.") from exc
+    try:
+        normalized_condition = _normalize_choice(condition, _PULSE_CONDITIONS)
+    except (AttributeError, ValueError) as exc:
+        raise ValueError(
+            "condition must be one of: greater_than, less_than, between."
+        ) from exc
+
+    for label, value in (
+        ("width_s", width_s),
+        ("lower_width_s", lower_width_s),
+        ("upper_width_s", upper_width_s),
+    ):
+        if value is not None:
+            _validate_pulse_width(value, label)
+    if level_v is not None:
+        validate_position_offset(level_v, "level_v")
+
+    if normalized_condition in {"GREater", "LESS"}:
+        if width_s is None:
+            raise ValueError(
+                "width_s is required for greater_than and less_than conditions."
+            )
+        if lower_width_s is not None or upper_width_s is not None:
+            raise ValueError(
+                "lower_width_s and upper_width_s are only valid for between."
+            )
+    else:
+        if width_s is not None:
+            raise ValueError("width_s is not valid for the between condition.")
+        if lower_width_s is None or upper_width_s is None:
+            raise ValueError(
+                "lower_width_s and upper_width_s are required for between."
+            )
+        if lower_width_s >= upper_width_s:
+            raise ValueError("lower_width_s must be less than upper_width_s.")
+
+    return {
+        "source_channel": source_channel,
+        "polarity": normalized_polarity,
+        "condition": normalized_condition,
+        "width_s": width_s,
+        "lower_width_s": lower_width_s,
+        "upper_width_s": upper_width_s,
+        "level_v": level_v,
+    }
+
+
+def configure_pulse_trigger(
+    scope: BaseTransport,
+    *,
+    source_channel: int = 1,
+    polarity: str = "positive",
+    condition: str,
+    width_s: float | None = None,
+    lower_width_s: float | None = None,
+    upper_width_s: float | None = None,
+    level_v: float | None = None,
+) -> None:
+    options = validate_pulse_trigger_options(
+        source_channel=source_channel,
+        polarity=polarity,
+        condition=condition,
+        width_s=width_s,
+        lower_width_s=lower_width_s,
+        upper_width_s=upper_width_s,
+        level_v=level_v,
+    )
+    normalized_condition = str(options["condition"])
+    commands = [
+        ":TRIGger:MODE PULSe",
+        f":TRIGger:PULSe:SOURce CHANnel{options['source_channel']}",
+        f":TRIGger:PULSe:POLarity {options['polarity']}",
+        f":TRIGger:PULSe:WHEN {normalized_condition}",
+    ]
+    if normalized_condition == "GREater":
+        commands.append(f":TRIGger:PULSe:LWIDth {options['width_s']:g}")
+    elif normalized_condition == "LESS":
+        commands.append(f":TRIGger:PULSe:UWIDth {options['width_s']:g}")
+    else:
+        commands.extend(
+            [
+                f":TRIGger:PULSe:LWIDth {options['lower_width_s']:g}",
+                f":TRIGger:PULSe:UWIDth {options['upper_width_s']:g}",
+            ]
+        )
+    if level_v is not None:
+        commands.append(f":TRIGger:PULSe:LEVel {level_v:g}")
+    _write_checked(scope, commands)
+
+
+def read_pulse_trigger(scope: BaseTransport) -> dict[str, object]:
+    with scope.locked():
+        mode_raw = scope.query(":TRIGger:MODE?")
+        if not mode_raw.strip().upper().startswith("PULS"):
+            raise RigolDhoError(
+                f"Expected pulse trigger mode, got {mode_raw!r}."
+            )
+        source_raw = scope.query(":TRIGger:PULSe:SOURce?")
+        source = source_raw.strip().upper()
+        if not source.startswith("CHAN") or not source[4:].isdigit():
+            raise RigolDhoError(
+                f"Unexpected pulse trigger source readback: {source_raw!r}."
+            )
+        source_channel = _validate_analog_channel(
+            int(source[4:]), "pulse trigger source readback"
+        )
+
+        polarity_raw = scope.query(":TRIGger:PULSe:POLarity?")
+        polarity_key = polarity_raw.strip().upper()
+        polarity = {
+            "POS": "positive",
+            "POSITIVE": "positive",
+            "NEG": "negative",
+            "NEGATIVE": "negative",
+        }.get(polarity_key)
+        if polarity is None:
+            raise RigolDhoError(
+                f"Unexpected pulse trigger polarity readback: {polarity_raw!r}."
+            )
+
+        condition_raw = scope.query(":TRIGger:PULSe:WHEN?")
+        condition_key = condition_raw.strip().upper()
+        condition = {
+            "GRE": "greater_than",
+            "GREATER": "greater_than",
+            "LESS": "less_than",
+            "GLES": "between",
+            "GLESS": "between",
+        }.get(condition_key)
+        if condition is None:
+            raise RigolDhoError(
+                f"Unexpected pulse trigger condition readback: {condition_raw!r}."
+            )
+
+        lower = None
+        upper = None
+        if condition in {"greater_than", "between"}:
+            lower = _pulse_readback_value(
+                scope.query(":TRIGger:PULSe:LWIDth?"), "s"
+            )
+        if condition in {"less_than", "between"}:
+            upper = _pulse_readback_value(
+                scope.query(":TRIGger:PULSe:UWIDth?"), "s"
+            )
+        level = _pulse_readback_value(
+            scope.query(":TRIGger:PULSe:LEVel?"), "V"
+        )
+
+    return {
+        "mode": "pulse_width",
+        "mode_raw": mode_raw,
+        "source": source,
+        "source_raw": source_raw,
+        "source_channel": source_channel,
+        "polarity": polarity,
+        "polarity_raw": polarity_raw,
+        "condition": condition,
+        "condition_raw": condition_raw,
+        "limits": {"lower": lower, "upper": upper},
+        "level": level,
+    }
+
+
+def _validate_pulse_width(value: float, label: str) -> None:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or not 1e-9 <= value <= 10
+    ):
+        raise ValueError(f"{label} must be between 1e-9 and 10 seconds.")
+
+
+def _pulse_readback_value(raw: str, unit: str) -> dict[str, object]:
+    try:
+        value = float(raw.strip())
+    except ValueError as exc:
+        raise RigolDhoError(f"Invalid pulse trigger readback: {raw!r}.") from exc
+    if not math.isfinite(value):
+        raise RigolDhoError(f"Non-finite pulse trigger readback: {raw!r}.")
+    return {"value": value, "unit": unit, "raw": raw}
+
+
 def configure_acquisition(
     scope: BaseTransport,
     *,
@@ -950,6 +1148,22 @@ _COUPLINGS = {
 }
 _TRIGGER_MODES = {
     "EDGE": "EDGE",
+}
+_PULSE_POLARITIES = {
+    "POSITIVE": "POSitive",
+    "POS": "POSitive",
+    "NEGATIVE": "NEGative",
+    "NEG": "NEGative",
+}
+_PULSE_CONDITIONS = {
+    "GREATER_THAN": "GREater",
+    "GREATER": "GREater",
+    "GRE": "GREater",
+    "LESS_THAN": "LESS",
+    "LESS": "LESS",
+    "BETWEEN": "GLESs",
+    "GLESS": "GLESs",
+    "GLES": "GLESs",
 }
 _SLOPES = {
     "POSITIVE": "POSitive",

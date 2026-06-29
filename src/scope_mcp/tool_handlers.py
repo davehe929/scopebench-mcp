@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import time
+import uuid
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -27,6 +28,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_cursor_measurement,
     configure_lan_static,
     configure_measurement_statistics,
+    configure_pulse_trigger,
     configure_timebase,
     configure_trigger,
     control_acquisition,
@@ -34,6 +36,7 @@ from scope_mcp.drivers.rigol_dho import (
     prepare_memory_waveform_capture,
     read_measurements,
     read_measurement_statistics,
+    read_pulse_trigger,
     read_timing_measurements,
     read_lan_status,
     read_memory_waveform_chunk,
@@ -43,6 +46,7 @@ from scope_mcp.drivers.rigol_dho import (
     validate_single_wait_options,
     validate_cursor_options,
     validate_position_offset,
+    validate_pulse_trigger_options,
     validate_measurement_channels,
     validate_measurement_names,
     validate_measurement_statistics_request,
@@ -600,6 +604,68 @@ def scope_configure_trigger(
     )
 
 
+def scope_configure_pulse_trigger(
+    *,
+    condition: str,
+    source_channel: int = 1,
+    polarity: str = "positive",
+    width_s: float | None = None,
+    lower_width_s: float | None = None,
+    upper_width_s: float | None = None,
+    level_v: float | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    validate_pulse_trigger_options(
+        source_channel=source_channel,
+        polarity=polarity,
+        condition=condition,
+        width_s=width_s,
+        lower_width_s=lower_width_s,
+        upper_width_s=upper_width_s,
+        level_v=level_v,
+    )
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = _identify_if_requested(scope, serial)
+        configure_pulse_trigger(
+            scope,
+            source_channel=source_channel,
+            polarity=polarity,
+            condition=condition,
+            width_s=width_s,
+            lower_width_s=lower_width_s,
+            upper_width_s=upper_width_s,
+            level_v=level_v,
+        )
+        pulse_trigger = read_pulse_trigger(scope)
+        trigger_status = read_trigger_status(scope)
+        resolved_resource = getattr(scope, "resource", resource) or ""
+    result = {
+        "transport": transport,
+        "resource": resolved_resource,
+        "channel": source_channel,
+        "trigger_status": trigger_status,
+        "pulse_trigger": pulse_trigger,
+    }
+    if instrument is not None:
+        result["instrument"] = instrument
+    return result
+
+
 def scope_configure_acquisition(
     *,
     acquisition_type: str | None = None,
@@ -1048,6 +1114,11 @@ def scope_capture_single(
     resource_lister: ResourceLister | None = None,
     monotonic: Callable[[], float] | None = None,
     sleep: Callable[[float], None] | None = None,
+    _before_arm: Callable[[BaseTransport], dict[str, object]] | None = None,
+    _stopped_evidence: Callable[
+        [BaseTransport, dict[str, str], dict[str, str], str], dict[str, object]
+    ]
+    | None = None,
 ) -> dict:
     requested_channels = validate_measurement_channels(channel, channels)
     multichannel = channels is not None
@@ -1102,6 +1173,7 @@ def scope_capture_single(
                 )
         else:
             status_before = read_status(scope, primary_channel)
+        trigger_configuration = _before_arm(scope) if _before_arm else None
         wait_result = arm_single_and_wait(
             scope,
             timeout_s=trigger_timeout_s,
@@ -1135,6 +1207,8 @@ def scope_capture_single(
                 timeout_result["channels"] = requested_channels
             else:
                 timeout_result["channel"] = primary_channel
+            if trigger_configuration is not None:
+                timeout_result["trigger_configuration"] = trigger_configuration
             return timeout_result
 
         waveform = None
@@ -1144,6 +1218,7 @@ def scope_capture_single(
         resolved_screenshot_method = None
         screenshot_error = None
         capture_error = None
+        stopped_evidence = None
         try:
             if multichannel:
                 for item in requested_channels:
@@ -1159,6 +1234,13 @@ def scope_capture_single(
                         )
             else:
                 waveform = read_screen_waveform(scope, primary_channel, points)
+            if _stopped_evidence is not None:
+                stopped_evidence = _stopped_evidence(
+                    scope,
+                    instrument,
+                    status,
+                    resolved_resource,
+                )
             if include_screenshot:
                 try:
                     screen_image, resolved_screenshot_method = capture_screen_image(
@@ -1199,8 +1281,12 @@ def scope_capture_single(
     wait_metadata = asdict(wait_result)
     operation = {
         "type": (
-            "single_trigger_multichannel_capture"
+            "pulse_width_single_multichannel_capture"
+            if multichannel and trigger_configuration is not None
+            else "single_trigger_multichannel_capture"
             if multichannel
+            else "pulse_width_single_capture"
+            if trigger_configuration is not None
             else "single_trigger_capture"
         ),
         **wait_metadata,
@@ -1211,6 +1297,10 @@ def scope_capture_single(
         "status_after_restore": status_after_restore,
         "restore_error": restore_error,
     }
+    if trigger_configuration is not None:
+        operation["trigger_configuration"] = trigger_configuration
+    if stopped_evidence is not None:
+        operation["memory_evidence"] = stopped_evidence
     if multichannel:
         operation["channels"] = requested_channels
         operation["capture_trigger_statuses"] = capture_trigger_statuses
@@ -1269,6 +1359,10 @@ def scope_capture_single(
             result["status_after_restore"] = status_after_restore
         if restore_error:
             result["restore_error"] = restore_error
+        if trigger_configuration is not None:
+            result["trigger_configuration"] = trigger_configuration
+        if stopped_evidence is not None:
+            result["memory_evidence"] = stopped_evidence
         return result
 
     report = write_capture_report(
@@ -1318,6 +1412,156 @@ def scope_capture_single(
         result["status_after_restore"] = status_after_restore
     if restore_error:
         result["restore_error"] = restore_error
+    if trigger_configuration is not None:
+        result["trigger_configuration"] = trigger_configuration
+    if stopped_evidence is not None:
+        result["memory_evidence"] = stopped_evidence
+    return result
+
+
+def scope_capture_pulse(
+    *,
+    condition: str,
+    source_channel: int = 1,
+    polarity: str = "positive",
+    width_s: float | None = None,
+    lower_width_s: float | None = None,
+    upper_width_s: float | None = None,
+    level_v: float | None = None,
+    channels: list[int] | None = None,
+    points: int = 1000,
+    memory_points: int | None = None,
+    memory_start: int = 1,
+    memory_max_points: int = 100_000,
+    memory_chunk_points: int = 100_000,
+    memory_max_duration_s: float = 60.0,
+    memory_max_capture_bytes: int = 134_217_728,
+    trigger_timeout_s: float = 10.0,
+    poll_interval_s: float = 0.1,
+    run_after_capture: bool = False,
+    captures_dir: str = "captures",
+    capture_name: str | None = None,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    include_screenshot: bool = True,
+    screenshot_method: str = "auto",
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+    monotonic: Callable[[], float] | None = None,
+    sleep: Callable[[float], None] | None = None,
+) -> dict:
+    validate_pulse_trigger_options(
+        source_channel=source_channel,
+        polarity=polarity,
+        condition=condition,
+        width_s=width_s,
+        lower_width_s=lower_width_s,
+        upper_width_s=upper_width_s,
+        level_v=level_v,
+    )
+    requested_channels = validate_measurement_channels(source_channel, channels)
+    if channels is not None and source_channel not in requested_channels:
+        raise ValueError("channels must include source_channel for pulse evidence.")
+    if memory_points is not None:
+        _validate_memory_capture_options(
+            start=memory_start,
+            points=memory_points,
+            max_points=memory_max_points,
+            chunk_points=memory_chunk_points,
+            max_duration_s=memory_max_duration_s,
+            max_capture_bytes=memory_max_capture_bytes,
+            max_points_label="memory_max_points",
+        )
+
+    event_id = uuid.uuid4().hex if memory_points is not None else None
+    effective_capture_name = capture_name
+    if event_id is not None and effective_capture_name is None:
+        effective_capture_name = f"pulse_event_{event_id[:12]}"
+
+    def configure_before_arm(scope: BaseTransport) -> dict[str, object]:
+        configure_pulse_trigger(
+            scope,
+            source_channel=source_channel,
+            polarity=polarity,
+            condition=condition,
+            width_s=width_s,
+            lower_width_s=lower_width_s,
+            upper_width_s=upper_width_s,
+            level_v=level_v,
+        )
+        return read_pulse_trigger(scope)
+
+    def capture_stopped_memory(
+        scope: BaseTransport,
+        instrument: dict[str, str],
+        status: dict[str, str],
+        resolved_resource: str,
+    ) -> dict[str, object]:
+        if memory_points is None or event_id is None or effective_capture_name is None:
+            raise RuntimeError("Stopped memory callback was used without memory options.")
+        trigger_readback = read_pulse_trigger(scope)
+        operation = {
+            "type": "pulse_width_single_memory_evidence",
+            "event_id": event_id,
+            "same_single_event": True,
+            "single_arm_count": 1,
+            "trigger_configuration": trigger_readback,
+            "status_before_memory": status,
+        }
+        memory = _capture_memory_from_open_scope(
+            scope,
+            channel=source_channel,
+            start=memory_start,
+            points=memory_points,
+            max_points=memory_max_points,
+            chunk_points=memory_chunk_points,
+            max_duration_s=memory_max_duration_s,
+            max_capture_bytes=memory_max_capture_bytes,
+            stop_before_capture=False,
+            captures_root=Path(captures_dir) / effective_capture_name,
+            capture_name="memory",
+            instrument=instrument,
+            resource=resolved_resource,
+            monotonic=monotonic or time.monotonic,
+            operation=operation,
+        )
+        memory["event_id"] = event_id
+        memory["same_single_event"] = True
+        return memory
+
+    result = scope_capture_single(
+        channel=source_channel,
+        channels=channels,
+        points=points,
+        trigger_timeout_s=trigger_timeout_s,
+        poll_interval_s=poll_interval_s,
+        run_after_capture=run_after_capture,
+        captures_dir=captures_dir,
+        capture_name=effective_capture_name,
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+        include_screenshot=include_screenshot,
+        screenshot_method=screenshot_method,
+        transport_factory=transport_factory,
+        resource_lister=resource_lister,
+        monotonic=monotonic,
+        sleep=sleep,
+        _before_arm=configure_before_arm,
+        _stopped_evidence=(capture_stopped_memory if memory_points is not None else None),
+    )
+    result["note"] = (
+        result.get("note", "")
+        + " The pulse-width trigger remains configured after this operation; "
+        "restore or reconfigure it explicitly when finished."
+    ).strip()
     return result
 
 
@@ -1421,30 +1665,14 @@ def scope_acquire_memory(
     resource_lister: ResourceLister | None = None,
     monotonic: Callable[[], float] | None = None,
 ) -> dict:
-    if points <= 0:
-        raise ValueError("points must be positive.")
-    if start <= 0:
-        raise ValueError("start must be positive.")
-    if max_points <= 0:
-        raise ValueError("max_points must be positive.")
-    if max_points > 1_000_000:
-        raise ValueError("max_points is capped at 1000000 in the MVP.")
-    if points > max_points:
-        raise ValueError(
-            f"memory acquisition requested {points} points, above max_points={max_points}."
-        )
-    if chunk_points <= 0:
-        raise ValueError("chunk_points must be positive.")
-    if max_duration_s <= 0:
-        raise ValueError("max_duration_s must be positive.")
-    if max_capture_bytes <= 0:
-        raise ValueError("max_capture_bytes must be positive.")
-    estimated_capture_bytes = estimate_chunked_memory_capture_bytes(points)
-    if estimated_capture_bytes > max_capture_bytes:
-        raise ValueError(
-            "Estimated chunked capture size "
-            f"{estimated_capture_bytes} exceeds max_capture_bytes={max_capture_bytes}."
-        )
+    _validate_memory_capture_options(
+        start=start,
+        points=points,
+        max_points=max_points,
+        chunk_points=chunk_points,
+        max_duration_s=max_duration_s,
+        max_capture_bytes=max_capture_bytes,
+    )
 
     monotonic_fn = monotonic or time.monotonic
     started_at = monotonic_fn()
@@ -1461,67 +1689,147 @@ def scope_acquire_memory(
         idn_raw = identify(scope)
         instrument = parse_idn(idn_raw)
         _validate_serial(serial, instrument)
-        available_points = prepare_memory_waveform_capture(
+        resolved_resource = getattr(scope, "resource", resource) or ""
+        memory = _capture_memory_from_open_scope(
             scope,
             channel=channel,
-            stop_before_capture=stop_before_capture,
-        )
-        requested_stop = start + points - 1
-        if requested_stop > available_points:
-            raise ValueError(
-                f"Requested memory range {start}..{requested_stop} exceeds "
-                f"available memory depth {available_points}."
-            )
-        status = read_status(scope, channel)
-        resolved_resource = getattr(scope, "resource", resource) or ""
-
-        def memory_chunks() -> Iterator[tuple[int, Waveform]]:
-            current_start = start
-            remaining = points
-            while remaining:
-                if monotonic_fn() - started_at >= max_duration_s:
-                    raise TimeoutError(
-                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
-                    )
-                current_points = min(chunk_points, remaining)
-                waveform = read_memory_waveform_chunk(
-                    scope,
-                    channel=channel,
-                    start=current_start,
-                    points=current_points,
-                )
-                if monotonic_fn() - started_at > max_duration_s:
-                    raise TimeoutError(
-                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
-                    )
-                yield current_start, waveform
-                if monotonic_fn() - started_at > max_duration_s:
-                    raise TimeoutError(
-                        f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
-                    )
-                current_start += current_points
-                remaining -= current_points
-
-        report = write_chunked_memory_capture_report(
-            Path(captures_dir),
-            memory_chunks(),
-            expected_start=start,
-            expected_points=points,
-            available_points=available_points,
+            start=start,
+            points=points,
+            max_points=max_points,
             chunk_points=chunk_points,
+            max_duration_s=max_duration_s,
             max_capture_bytes=max_capture_bytes,
+            stop_before_capture=stop_before_capture,
+            captures_root=Path(captures_dir),
             capture_name=capture_name,
             instrument=instrument,
-            status=status,
             resource=resolved_resource,
-            channel=channel,
+            monotonic=monotonic_fn,
+            started_at=started_at,
         )
-        elapsed_s = max(0.0, monotonic_fn() - started_at)
 
     return {
         "transport": transport,
         "resource": resolved_resource,
         "instrument": instrument,
+        **memory,
+    }
+
+
+def _validate_memory_capture_options(
+    *,
+    start: int,
+    points: int,
+    max_points: int,
+    chunk_points: int,
+    max_duration_s: float,
+    max_capture_bytes: int,
+    max_points_label: str = "max_points",
+) -> None:
+    if points <= 0:
+        raise ValueError("points must be positive.")
+    if start <= 0:
+        raise ValueError("start must be positive.")
+    if max_points <= 0:
+        raise ValueError(f"{max_points_label} must be positive.")
+    if max_points > 1_000_000:
+        raise ValueError(f"{max_points_label} is capped at 1000000 in the MVP.")
+    if points > max_points:
+        raise ValueError(
+            f"memory acquisition requested {points} points, above "
+            f"{max_points_label}={max_points}."
+        )
+    if chunk_points <= 0:
+        raise ValueError("chunk_points must be positive.")
+    if max_duration_s <= 0:
+        raise ValueError("max_duration_s must be positive.")
+    if max_capture_bytes <= 0:
+        raise ValueError("max_capture_bytes must be positive.")
+    estimated_capture_bytes = estimate_chunked_memory_capture_bytes(points)
+    if estimated_capture_bytes > max_capture_bytes:
+        raise ValueError(
+            "Estimated chunked capture size "
+            f"{estimated_capture_bytes} exceeds max_capture_bytes={max_capture_bytes}."
+        )
+
+
+def _capture_memory_from_open_scope(
+    scope: BaseTransport,
+    *,
+    channel: int,
+    start: int,
+    points: int,
+    max_points: int,
+    chunk_points: int,
+    max_duration_s: float,
+    max_capture_bytes: int,
+    stop_before_capture: bool,
+    captures_root: Path,
+    capture_name: str | None,
+    instrument: dict[str, str],
+    resource: str,
+    monotonic: Callable[[], float],
+    started_at: float | None = None,
+    operation: dict | None = None,
+) -> dict:
+    started_at = monotonic() if started_at is None else started_at
+    available_points = prepare_memory_waveform_capture(
+        scope,
+        channel=channel,
+        stop_before_capture=stop_before_capture,
+    )
+    requested_stop = start + points - 1
+    if requested_stop > available_points:
+        raise ValueError(
+            f"Requested memory range {start}..{requested_stop} exceeds "
+            f"available memory depth {available_points}."
+        )
+    status = read_status(scope, channel)
+
+    def memory_chunks() -> Iterator[tuple[int, Waveform]]:
+        current_start = start
+        remaining = points
+        while remaining:
+            if monotonic() - started_at >= max_duration_s:
+                raise TimeoutError(
+                    f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                )
+            current_points = min(chunk_points, remaining)
+            waveform = read_memory_waveform_chunk(
+                scope,
+                channel=channel,
+                start=current_start,
+                points=current_points,
+            )
+            if monotonic() - started_at > max_duration_s:
+                raise TimeoutError(
+                    f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                )
+            yield current_start, waveform
+            if monotonic() - started_at > max_duration_s:
+                raise TimeoutError(
+                    f"Chunked memory capture exceeded max_duration_s={max_duration_s:g}."
+                )
+            current_start += current_points
+            remaining -= current_points
+
+    report = write_chunked_memory_capture_report(
+        captures_root,
+        memory_chunks(),
+        expected_start=start,
+        expected_points=points,
+        available_points=available_points,
+        chunk_points=chunk_points,
+        max_capture_bytes=max_capture_bytes,
+        capture_name=capture_name,
+        instrument=instrument,
+        status=status,
+        resource=resource,
+        channel=channel,
+        operation=operation,
+    )
+    elapsed_s = max(0.0, monotonic() - started_at)
+    return {
         "channel": channel,
         "capture_mode": "memory_raw",
         "start": start,
@@ -1542,7 +1850,11 @@ def scope_acquire_memory(
         },
         "status": status,
         "files": report["files"],
-        "note": "Memory capture reads stopped RAW memory in bounded chunks and writes waveform data incrementally; it does not return sample arrays in the tool response.",
+        "note": (
+            "Memory capture reads stopped RAW memory in bounded chunks and "
+            "writes waveform data incrementally; it does not return sample "
+            "arrays in the tool response."
+        ),
     }
 
 

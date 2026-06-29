@@ -15,10 +15,12 @@ from scope_mcp.tool_handlers import (
     scope_acquire_memory,
     scope_acquire_screen,
     scope_autoscale,
+    scope_capture_pulse,
     scope_capture_single,
     scope_configure_acquisition,
     scope_configure_channel,
     scope_configure_lan_static,
+    scope_configure_pulse_trigger,
     scope_configure_timebase,
     scope_configure_trigger,
     scope_control,
@@ -43,6 +45,12 @@ def make_responses() -> dict[str, str]:
         ":TRIGger:EDGE:SOURce?": "CHAN1",
         ":TRIGger:EDGE:SLOPe?": "POS",
         ":TRIGger:EDGE:LEVel?": "0.14",
+        ":TRIGger:PULSe:SOURce?": "CHAN1",
+        ":TRIGger:PULSe:POLarity?": "POS",
+        ":TRIGger:PULSe:WHEN?": "GRE",
+        ":TRIGger:PULSe:LWIDth?": "3.000000E-6",
+        ":TRIGger:PULSe:UWIDth?": "5.000000E-6",
+        ":TRIGger:PULSe:LEVel?": "1.400000E-1",
         ":TIMebase:MAIN:SCALe?": "0.001",
         ":TIMebase:MAIN:OFFSet?": "0",
         ":ACQuire:TYPE?": "NORM",
@@ -289,6 +297,41 @@ class ToolHandlerTests(unittest.TestCase):
         self.assertIn(":TIMebase:MAIN:SCALe 0.002", transport.commands)
         self.assertIn(":TRIGger:EDGE:LEVel 0.14", transport.commands)
         self.assertIn(":ACQuire:TYPE NORMal", transport.commands)
+
+    def test_scope_configure_pulse_trigger_returns_strict_readback(self) -> None:
+        responses = make_responses() | {":TRIGger:MODE?": "PULS"}
+        transport = FakeTransport(responses)
+
+        result = scope_configure_pulse_trigger(
+            condition="greater_than",
+            width_s=3e-6,
+            level_v=0.14,
+            transport_factory=lambda target: transport,
+        )
+
+        self.assertEqual(result["pulse_trigger"]["mode"], "pulse_width")
+        self.assertEqual(result["pulse_trigger"]["condition"], "greater_than")
+        self.assertEqual(
+            result["pulse_trigger"]["limits"]["lower"]["value"], 3e-6
+        )
+        self.assertIsNone(result["pulse_trigger"]["limits"]["upper"])
+        self.assertIn(":TRIGger:PULSe:WHEN GREater", transport.commands)
+        self.assertIn(":TRIGger:PULSe:LWIDth 3e-06", transport.commands)
+
+    def test_scope_configure_pulse_trigger_validates_before_opening(self) -> None:
+        opened: list[dict] = []
+
+        def factory(target):
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        with self.assertRaisesRegex(ValueError, "width_s is required"):
+            scope_configure_pulse_trigger(
+                condition="less_than",
+                transport_factory=factory,
+            )
+
+        self.assertEqual(opened, [])
 
     def test_position_offsets_validate_before_opening_transport(self) -> None:
         opened: list[dict] = []
@@ -903,6 +946,271 @@ class ToolHandlerTests(unittest.TestCase):
                 channels=[1, 1],
                 transport_factory=fail_factory,
             )
+
+    def test_scope_capture_pulse_configures_before_single_and_writes_evidence(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:MODE?": ["EDGE", "PULS", "PULS"],
+            ":TRIGger:STATus?": ["RUN", "WAIT", "STOP", "STOP"],
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[
+                bytes([0, 1, 2, 3]),
+                b"\x89PNG\r\n\x1a\npulse",
+            ],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = scope_capture_pulse(
+                condition="greater_than",
+                source_channel=1,
+                polarity="positive",
+                width_s=3e-6,
+                level_v=0.14,
+                points=4,
+                trigger_timeout_s=1,
+                poll_interval_s=0.1,
+                captures_dir=tmpdir,
+                capture_name="pulse_single",
+                serial="SN123",
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+            metadata = json.loads(
+                Path(result["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+
+        self.assertTrue(result["triggered"])
+        self.assertEqual(
+            result["trigger_configuration"]["condition"], "greater_than"
+        )
+        self.assertEqual(
+            result["trigger_configuration"]["limits"]["lower"]["value"],
+            3e-6,
+        )
+        self.assertLess(
+            transport.commands.index(":TRIGger:PULSe:WHEN GREater"),
+            transport.commands.index(":SINGle"),
+        )
+        self.assertEqual(
+            metadata["operation"]["type"], "pulse_width_single_capture"
+        )
+        self.assertEqual(
+            metadata["operation"]["trigger_configuration"]["mode"],
+            "pulse_width",
+        )
+        self.assertIn("remains configured", result["note"])
+
+    def test_scope_capture_pulse_timeout_returns_configuration_without_capture(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:MODE?": ["EDGE", "PULS", "PULS"],
+            ":TRIGger:STATus?": ["RUN", "WAIT", "WAIT", "WAIT", "STOP"],
+            ":TRIGger:PULSe:WHEN?": "LESS",
+        }
+        transport = FakeTransport(responses)
+        clock = _FakeClock()
+
+        result = scope_capture_pulse(
+            condition="less_than",
+            source_channel=1,
+            polarity="negative",
+            width_s=5e-6,
+            level_v=0.14,
+            trigger_timeout_s=0.2,
+            poll_interval_s=0.1,
+            transport_factory=lambda target: transport,
+            monotonic=clock.monotonic,
+            sleep=clock.sleep,
+        )
+
+        self.assertTrue(result["timed_out"])
+        self.assertEqual(
+            result["trigger_configuration"]["condition"], "less_than"
+        )
+        self.assertNotIn(":WAVeform:DATA?", transport.commands)
+        self.assertIn(":STOP", transport.commands)
+
+    def test_scope_capture_pulse_validates_before_opening_transport(self) -> None:
+        def fail_factory(target):
+            self.fail("transport should not open")
+
+        with self.assertRaisesRegex(ValueError, "width_s is required"):
+            scope_capture_pulse(
+                condition="greater_than",
+                transport_factory=fail_factory,
+            )
+        with self.assertRaisesRegex(ValueError, "must include source_channel"):
+            scope_capture_pulse(
+                condition="greater_than",
+                source_channel=1,
+                width_s=3e-6,
+                channels=[2, 3],
+                transport_factory=fail_factory,
+            )
+
+    def test_scope_capture_pulse_adds_same_event_chunked_memory_evidence(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:MODE?": ["EDGE", "PULS", "PULS", "PULS"],
+            ":TRIGger:STATus?": [
+                "RUN",
+                "WAIT",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+            ],
+            ":ACQuire:MDEPth?": "10",
+            ":WAVeform:PREamble?": [
+                "0,0,4,0,0.001,0,0,0.1,0,0",
+                "0,0,4,0,0.0001,0,0,0.1,0,0",
+                "0,0,2,0,0.0001,0,0,0.1,0,0",
+            ],
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[
+                bytes([0, 1, 2, 3]),
+                bytes([0, 1, 2, 3]),
+                bytes([4, 5]),
+            ],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            result = scope_capture_pulse(
+                condition="greater_than",
+                source_channel=1,
+                width_s=3e-6,
+                level_v=0.14,
+                points=4,
+                memory_points=6,
+                memory_max_points=6,
+                memory_chunk_points=4,
+                memory_max_duration_s=5,
+                captures_dir=tmpdir,
+                capture_name="pulse_with_memory",
+                include_screenshot=False,
+                trigger_timeout_s=1,
+                poll_interval_s=0.1,
+                transport_factory=lambda target: transport,
+                monotonic=clock.monotonic,
+                sleep=clock.sleep,
+            )
+            screen_metadata = json.loads(
+                Path(result["files"]["metadata"]).read_text(encoding="utf-8")
+            )
+            memory_metadata = json.loads(
+                Path(result["memory_evidence"]["files"]["metadata"]).read_text(
+                    encoding="utf-8"
+                )
+            )
+
+        memory = result["memory_evidence"]
+        self.assertEqual(memory["points"], 6)
+        self.assertEqual(memory["chunks_completed"], 2)
+        self.assertTrue(memory["complete"])
+        self.assertEqual(transport.commands.count(":SINGle"), 1)
+        self.assertEqual(transport.commands.count(":WAVeform:DATA?"), 3)
+        self.assertEqual(
+            Path(memory["files"]["directory"]).parent,
+            Path(result["files"]["directory"]),
+        )
+        self.assertEqual(
+            screen_metadata["operation"]["memory_evidence"]["event_id"],
+            memory["event_id"],
+        )
+        self.assertEqual(
+            memory_metadata["operation"]["event_id"], memory["event_id"]
+        )
+        self.assertTrue(memory_metadata["operation"]["same_single_event"])
+
+    def test_scope_capture_pulse_validates_memory_limits_before_opening(self) -> None:
+        def fail_factory(target):
+            self.fail("transport should not open")
+
+        with self.assertRaisesRegex(ValueError, "above memory_max_points"):
+            scope_capture_pulse(
+                condition="greater_than",
+                width_s=3e-6,
+                memory_points=10,
+                memory_max_points=5,
+                transport_factory=fail_factory,
+            )
+
+    def test_scope_capture_pulse_memory_failure_preserves_progress_and_restores_run(self) -> None:
+        responses = make_responses() | {
+            ":TRIGger:MODE?": ["EDGE", "PULS", "PULS", "PULS", "PULS", "PULS"],
+            ":TRIGger:STATus?": [
+                "RUN",
+                "WAIT",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "STOP",
+                "TD",
+                "TD",
+            ],
+            ":ACQuire:MDEPth?": "10",
+            ":WAVeform:PREamble?": [
+                "0,0,4,0,0.001,0,0,0.1,0,0",
+                "0,0,4,0,0.0001,0,0,0.1,0,0",
+                "0,0,2,0,0.0001,0,0,0.1,0,0",
+            ],
+        }
+        transport = FakeTransport(
+            responses,
+            binary_payload=[
+                bytes([0, 1, 2, 3]),
+                bytes([0, 1, 2, 3]),
+                b"",
+            ],
+        )
+        clock = _FakeClock()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with self.assertRaisesRegex(Exception, "did not contain any points"):
+                scope_capture_pulse(
+                    condition="greater_than",
+                    source_channel=1,
+                    width_s=3e-6,
+                    points=4,
+                    memory_points=6,
+                    memory_max_points=6,
+                    memory_chunk_points=4,
+                    run_after_capture=True,
+                    captures_dir=tmpdir,
+                    capture_name="pulse_memory_partial",
+                    include_screenshot=False,
+                    trigger_timeout_s=1,
+                    poll_interval_s=0.1,
+                    transport_factory=lambda target: transport,
+                    monotonic=clock.monotonic,
+                    sleep=clock.sleep,
+                )
+            metadata = json.loads(
+                (Path(tmpdir) / "pulse_memory_partial" / "memory" / "metadata.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+
+        self.assertFalse(metadata["progress"]["complete"])
+        self.assertEqual(metadata["progress"]["points_written"], 4)
+        self.assertEqual(metadata["progress"]["chunks_completed"], 1)
+        self.assertIn(":RUN", transport.commands)
+        self.assertGreater(
+            transport.commands.index(":RUN"),
+            transport.commands.index(":WAVeform:DATA?"),
+        )
 
     def test_scope_acquire_screen_writes_capture_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

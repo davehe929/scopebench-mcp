@@ -301,6 +301,31 @@ Goal: collect stronger analog evidence over time and from deep records.
     wait for the configured window inside one call
 - Add pulse-width trigger configuration and compose it with bounded SINGLE
   capture. Use deep-memory evidence when screen points are insufficient.
+  - D3a status: complete; the strict `scope_configure_pulse_trigger` driver,
+    handler, MCP schema, semantic readback, and fake/no-hardware tests are
+    implemented
+  - supported conditions map directly to documented DHO800 SCPI:
+    `greater_than` uses `LWIDth`, `less_than` uses `UWIDth`, and `between`
+    uses `GLESs` plus both ordered limits
+  - D3a USB/VISA smoke passed all three conditions on DHO804D firmware
+    `00.01.05`; router LAN repeated representative `greater_than` parity with
+    matching readback, clean identity queries, and full edge-trigger restore
+  - D3b status: complete; `scope_capture_pulse` configures and reads back pulse
+    trigger, then reuses the bounded SINGLE state machine in the same transport
+    session, including timeout and multi-channel evidence paths
+  - D3b USB/VISA and router LAN both captured the same 1 kHz square-wave class
+    event with `greater_than 250 us`, 1000 points, valid CSV/preview/screen
+    evidence, and verified RUN restoration; a USB `greater_than 10 s` case
+    timed out, sent STOP, and transferred no waveform
+  - D3c status: complete; optional explicit memory limits reuse the D1 chunk
+    writer after the same SINGLE reaches STOP, write under `memory/`, and link
+    screen plus memory metadata with one event ID
+  - D3c fake tests cover complete multi-chunk evidence and later-chunk failure
+    with partial progress plus RUN restoration
+  - USB/VISA and router LAN passed 10k same-event screen/RAW/screenshot smoke,
+    then 250k parity from a 1M record as `100k + 100k + 50k`; all captures
+    shared event IDs, retained STOP through memory chunks, restored TD, and
+    final cleanup restored 10k depth plus EDGE
 
 Deep memory belongs here rather than in the protocol milestone because it is a
 transport and evidence foundation that later bus analysis can reuse.

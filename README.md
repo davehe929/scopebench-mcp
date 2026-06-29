@@ -44,6 +44,18 @@ captures/        Local waveform data, metadata, and screen/preview images, ignor
 scripts/         Temporary dev/test helper scripts
 ```
 
+## Client And Platform Compatibility
+
+The stdio MCP server can be configured in Codex, Cursor, Claude Code, Qoder,
+and CodeBuddy. The canonical `SKILL.md` content is also portable to clients
+that support Agent Skills, but each client uses its own discovery directory.
+
+The currently verified USB transport is Windows-only because it uses
+`visa64.dll`. LAN TCP SCPI is the intended macOS/Linux path, but macOS hardware
+validation has not yet been completed. See
+`docs/client_platform_compatibility.md` for the client matrix and exact
+boundaries.
+
 ## Quickstart
 
 ### Install
@@ -137,6 +149,7 @@ The initial MCP tools are:
 - `scope_configure_channel`
 - `scope_configure_timebase`
 - `scope_configure_trigger`
+- `scope_configure_pulse_trigger`
 - `scope_configure_acquisition`
 - `scope_measure`
 - `scope_measure_statistics`
@@ -146,6 +159,7 @@ The initial MCP tools are:
 - `scope_autoscale`
 - `scope_control`
 - `scope_capture_single`
+- `scope_capture_pulse`
 - `scope_acquire_screen`
 - `scope_acquire_memory`
 - `scope_screenshot`
@@ -184,16 +198,18 @@ Typical workflow:
 4. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", offset_v=-0.2, serial="...")`
 5. `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0.002, serial="...")`
 6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
-7. `scope_measure(channels=[1, 2], measurements=["frequency", "vpp", "rms"], serial="...")` for concise independent values from multiple channels; keep `channel=1` for the original single-channel response.
-8. `scope_measure_statistics(action="start", channel=1, measurement="vpp", sample_count=1000, serial="...")`, followed later by `action="read"`, for a bounded instrument-side min/max/average/stddev/count snapshot. Use `reset` and `stop` explicitly.
-9. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
-10. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
-11. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-12. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
-13. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one triggered event must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
-14. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-15. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-16. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+7. `scope_configure_pulse_trigger(condition="greater_than", source_channel=1, polarity="positive", width_s=3e-6, level_v=0.14, serial="...")` when an abnormal pulse width is the event of interest. Use `lower_width_s` and `upper_width_s` only with `condition="between"`.
+8. `scope_measure(channels=[1, 2], measurements=["frequency", "vpp", "rms"], serial="...")` for concise independent values from multiple channels; keep `channel=1` for the original single-channel response.
+9. `scope_measure_statistics(action="start", channel=1, measurement="vpp", sample_count=1000, serial="...")`, followed later by `action="read"`, for a bounded instrument-side min/max/average/stddev/count snapshot. Use `reset` and `stop` explicitly.
+10. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
+11. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
+12. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
+13. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
+14. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one event from the currently configured trigger must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
+15. `scope_capture_pulse(condition="greater_than", source_channel=1, width_s=3e-6, level_v=0.14, points=1000, trigger_timeout_s=10, serial="...")` to configure pulse-width trigger and arm the same bounded SINGLE state machine in one connection. Add explicit `memory_points`, `memory_max_points`, and chunk/duration/disk limits only when the same stopped event needs deeper RAW evidence. The pulse trigger remains configured afterward.
+16. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+17. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+18. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 `scope_measure_statistics` never waits for `sample_count` acquisitions inside
 one MCP call. `start` configures one measurement, enables statistics, and
@@ -318,4 +334,5 @@ The current project intent, planning, verified assets, and future direction are 
 - `docs/roadmap.md` for implementation order.
 - `docs/development_plan.md` for technical decisions and implementation tasks.
 - `docs/mcp_tool_design.md` for the MCP tool draft.
+- `docs/client_platform_compatibility.md` for MCP client, skill, and host-platform support.
 - `docs/open_source_release_strategy.md` for the private-development/public-release policy and Apache-2.0 decision.

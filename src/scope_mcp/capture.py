@@ -139,6 +139,7 @@ def write_chunked_memory_capture_report(
     status: dict[str, str] | None = None,
     resource: str = "",
     channel: int = 1,
+    operation: dict | None = None,
 ) -> dict:
     """Stream bounded waveform chunks to one evidence package."""
 
@@ -229,6 +230,8 @@ def write_chunked_memory_capture_report(
             "chunks": chunk_index,
             "files": current_files,
         }
+        if operation is not None:
+            metadata["operation"] = operation
         metadata_path.write_text(
             json.dumps(metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",

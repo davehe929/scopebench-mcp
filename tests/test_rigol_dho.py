@@ -15,6 +15,7 @@ from scope_mcp.drivers.rigol_dho import (
     configure_cursor_measurement,
     configure_lan_static,
     configure_measurement_statistics,
+    configure_pulse_trigger,
     configure_timebase,
     configure_trigger,
     control_acquisition,
@@ -23,6 +24,7 @@ from scope_mcp.drivers.rigol_dho import (
     prepare_memory_waveform_capture,
     read_measurements,
     read_measurement_statistics,
+    read_pulse_trigger,
     read_timing_measurements,
     read_lan_status,
     read_memory_waveform,
@@ -266,6 +268,108 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertIn(":TRIGger:EDGE:SLOPe POSitive", transport.commands)
         self.assertIn(":ACQuire:TYPE AVERage", transport.commands)
         self.assertIn(":ACQuire:AVERages 16", transport.commands)
+
+    def test_configure_pulse_trigger_greater_uses_lower_width(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+
+        configure_pulse_trigger(
+            transport,
+            source_channel=2,
+            polarity="negative",
+            condition="greater_than",
+            width_s=3e-6,
+            level_v=0.2,
+        )
+
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":TRIGger:MODE PULSe",
+                ":TRIGger:PULSe:SOURce CHANnel2",
+                ":TRIGger:PULSe:POLarity NEGative",
+                ":TRIGger:PULSe:WHEN GREater",
+                ":TRIGger:PULSe:LWIDth 3e-06",
+                ":TRIGger:PULSe:LEVel 0.2",
+                ":SYSTem:ERRor?",
+            ],
+        )
+
+    def test_configure_pulse_trigger_less_and_between_width_commands(self) -> None:
+        less = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        configure_pulse_trigger(
+            less,
+            condition="less_than",
+            width_s=4e-6,
+        )
+        self.assertIn(":TRIGger:PULSe:UWIDth 4e-06", less.commands)
+        self.assertNotIn(":TRIGger:PULSe:LWIDth 4e-06", less.commands)
+
+        between = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+        configure_pulse_trigger(
+            between,
+            condition="between",
+            lower_width_s=2e-6,
+            upper_width_s=5e-6,
+        )
+        self.assertLess(
+            between.commands.index(":TRIGger:PULSe:LWIDth 2e-06"),
+            between.commands.index(":TRIGger:PULSe:UWIDth 5e-06"),
+        )
+
+    def test_read_pulse_trigger_returns_semantic_readback(self) -> None:
+        transport = FakeTransport(
+            {
+                ":TRIGger:MODE?": "PULS",
+                ":TRIGger:PULSe:SOURce?": "CHAN2",
+                ":TRIGger:PULSe:POLarity?": "NEG",
+                ":TRIGger:PULSe:WHEN?": "GLES",
+                ":TRIGger:PULSe:LWIDth?": "2.000000E-6",
+                ":TRIGger:PULSe:UWIDth?": "5.000000E-6",
+                ":TRIGger:PULSe:LEVel?": "2.000000E-1",
+            }
+        )
+
+        result = read_pulse_trigger(transport)
+
+        self.assertEqual(result["mode"], "pulse_width")
+        self.assertEqual(result["source_channel"], 2)
+        self.assertEqual(result["polarity"], "negative")
+        self.assertEqual(result["condition"], "between")
+        self.assertEqual(result["limits"]["lower"]["value"], 2e-6)
+        self.assertEqual(result["limits"]["upper"]["value"], 5e-6)
+        self.assertEqual(result["level"]["value"], 0.2)
+
+    def test_read_pulse_trigger_rejects_non_pulse_mode(self) -> None:
+        transport = FakeTransport({":TRIGger:MODE?": "EDGE"})
+
+        with self.assertRaisesRegex(Exception, "Expected pulse trigger mode"):
+            read_pulse_trigger(transport)
+
+    def test_configure_pulse_trigger_rejects_invalid_options_before_io(self) -> None:
+        invalid_calls = [
+            {"condition": "greater_than"},
+            {"condition": "less_than", "width_s": 0},
+            {
+                "condition": "between",
+                "lower_width_s": 5e-6,
+                "upper_width_s": 2e-6,
+            },
+            {
+                "condition": "between",
+                "width_s": 3e-6,
+                "lower_width_s": 2e-6,
+                "upper_width_s": 5e-6,
+            },
+            {"condition": "outside", "width_s": 3e-6},
+            {"condition": "greater_than", "width_s": 3e-6, "level_v": True},
+        ]
+        for kwargs in invalid_calls:
+            with self.subTest(kwargs=kwargs):
+                transport = FakeTransport()
+                with self.assertRaises(ValueError):
+                    configure_pulse_trigger(transport, **kwargs)
+                self.assertEqual(transport.commands, [])
 
     def test_configure_timebase_rejects_non_finite_offset_before_io(self) -> None:
         transport = FakeTransport()

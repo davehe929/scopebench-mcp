@@ -180,6 +180,46 @@ responses and sentinel validity independently for every statistic. Do not add
 an implicit sleep, polling loop, background worker, or process-local session
 identifier; callers choose when to request another snapshot.
 
+### Pulse-Width Trigger Configuration
+
+Keep pulse-width trigger configuration separate from the edge-trigger
+compatibility tool. `scope_configure_pulse_trigger` accepts only the documented
+DHO800 conditions: greater than, less than, and between. The first two require
+one `width_s`; between requires ordered lower and upper limits. Widths are
+validated in the documented `1 ns` to `10 s` range before transport I/O.
+
+Map greater-than to `LWIDth`, less-than to `UWIDth`, and between to `GLESs`
+with both limits. Query mode, source, polarity, condition, applicable limits,
+and level after configuration. Keep capture composition as the next internal
+D3 step so configuration can be hardware-validated independently before it is
+allowed to arm a bounded SINGLE acquisition.
+
+`scope_capture_pulse` is the D3b composition layer. It validates pulse and
+capture inputs before transport access, then configures and reads back the
+trigger through a callback inside the existing `scope_capture_single` session.
+Only after that callback succeeds may the common state machine send
+`:SINGle`. Reuse the existing timeout, STOP checks, evidence writers,
+multi-channel alignment, and optional RUN restoration rather than creating a
+second capture implementation.
+
+Keep trigger restoration explicit: `run_after_capture` restores acquisition
+only, while pulse trigger remains configured and is returned in both success
+and timeout results. Same-event deep-memory evidence remains a separate D3c
+choice because it has different point, duration, and disk limits.
+
+D3c keeps that choice explicit through optional `memory_points` and separate
+memory point, chunk, duration, and disk limits on `scope_capture_pulse`. When
+enabled, use the same transport after SINGLE STOP and reuse the D1 chunk writer
+with `stop_before_capture=False`; never rearm between screen and RAW evidence.
+Read memory only from the pulse trigger source channel. Put memory files in a
+`memory/` child of the event directory and record one shared event ID in both
+metadata files.
+
+Do not turn a later memory-chunk failure into a successful combined capture.
+Preserve D1 partial progress, then let the common capture failure path restore
+RUN when requested. Keeping `memory_points` omitted must preserve the D3b
+screen-only command sequence and response shape.
+
 That workflow extends `scope_capture_single` with optional `channels`. The
 single-channel call remains compatible. Multi-channel calls require at least
 two unique displayed channels, arm once, verify STOP after every sequential

@@ -4,7 +4,7 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 ## Current Branch
 
-- Working branch: `codex/position-controls`
+- Working branch: `codex/chunked-deep-capture`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
 
 ## Implemented
@@ -29,6 +29,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_configure_channel`
   - `scope_configure_timebase`
   - `scope_configure_trigger`
+  - `scope_configure_pulse_trigger`
   - `scope_configure_acquisition`
   - `scope_measure`
   - `scope_measure_timing`
@@ -37,6 +38,7 @@ This file records the current state of the `scope-mcp` implementation so future 
   - `scope_autoscale`
   - `scope_control`
   - `scope_capture_single`
+  - `scope_capture_pulse`
   - `scope_acquire_screen`
   - `scope_acquire_memory`
   - `scope_screenshot`
@@ -54,6 +56,36 @@ This file records the current state of the `scope-mcp` implementation so future 
     complete. Negative, positive, and zero offsets matched readback; original
     channel/timebase state was restored. X1 Pro router LAN parity later passed
     with temporary values and full restoration.
+  - D3a pulse-width trigger local implementation is complete:
+    - strict greater-than, less-than, and between schemas
+    - documented `LWIDth`/`UWIDth` command mapping
+    - checked writes and semantic device readback
+    - fake/no-hardware driver and handler coverage
+    - USB/VISA smoke passed greater-than, less-than, and between readback on
+      DHO804D firmware `00.01.05`
+    - router LAN repeated representative greater-than parity; identity stayed
+      responsive and the original edge trigger plus active acquisition were
+      restored
+  - D3b pulse-trigger SINGLE composition is complete:
+    - pulse configuration/readback and `:SINGle` share one transport session
+    - success metadata and timeout responses include trigger configuration
+    - synchronized channel evidence must include the trigger source
+    - fake/no-hardware tests pass
+    - USB/VISA and router LAN each captured a 1000-point `greater_than 250 us`
+      square-wave event with valid CSV/preview/screen evidence and RUN restore
+    - USB `greater_than 10 s` timeout sent STOP and transferred no binary data
+    - original edge trigger and active acquisition were restored
+  - D3c local same-event memory composition is complete:
+    - optional `memory_points` plus independent point/chunk/duration/disk limits
+    - same SINGLE and STOP session reused for source-channel RAW chunks
+    - screen and memory metadata share an event ID; memory files use `memory/`
+    - partial chunk failure keeps D1 progress and still exercises RUN restore
+    - USB/VISA and router LAN passed 10k screen/RAW/screenshot evidence with
+      shared event IDs and one memory chunk
+    - both repeated 250k RAW evidence from 1M depth as three contiguous chunks
+      with 250001 CSV lines and valid previews
+    - all requested evidence completed before RUN restore; final cleanup
+      restored EDGE, 10k depth, and active TD
 - Task 3 screenshot local implementation:
   - Standalone `scope_screenshot` writes `metadata.json` and `screen.png` without waveform CSV.
   - `scope_acquire_screen` still treats screenshot failure as non-fatal for waveform capture.

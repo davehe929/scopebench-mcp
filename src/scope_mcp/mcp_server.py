@@ -243,6 +243,40 @@ def create_server():
         )
 
     @mcp.tool()
+    def scope_configure_pulse_trigger(
+        condition: str,
+        source_channel: int = 1,
+        polarity: str = "positive",
+        width_s: float | None = None,
+        lower_width_s: float | None = None,
+        upper_width_s: float | None = None,
+        level_v: float | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Configure a strict DHO pulse-width trigger and return readback."""
+
+        return tool_handlers.scope_configure_pulse_trigger(
+            condition=condition,
+            source_channel=source_channel,
+            polarity=polarity,
+            width_s=width_s,
+            lower_width_s=lower_width_s,
+            upper_width_s=upper_width_s,
+            level_v=level_v,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
     def scope_configure_acquisition(
         acquisition_type: str | None = None,
         memory_depth: str | int | None = None,
@@ -491,6 +525,70 @@ def create_server():
             channel=channel,
             channels=channels,
             points=points,
+            trigger_timeout_s=trigger_timeout_s,
+            poll_interval_s=poll_interval_s,
+            run_after_capture=run_after_capture,
+            captures_dir=captures_dir,
+            capture_name=capture_name,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+            include_screenshot=include_screenshot,
+            screenshot_method=screenshot_method,
+        )
+
+    @mcp.tool()
+    def scope_capture_pulse(
+        condition: str,
+        source_channel: int = 1,
+        polarity: str = "positive",
+        width_s: float | None = None,
+        lower_width_s: float | None = None,
+        upper_width_s: float | None = None,
+        level_v: float | None = None,
+        channels: list[int] | None = None,
+        points: int = 1000,
+        memory_points: int | None = None,
+        memory_start: int = 1,
+        memory_max_points: int = 100_000,
+        memory_chunk_points: int = 100_000,
+        memory_max_duration_s: float = 60.0,
+        memory_max_capture_bytes: int = 134_217_728,
+        trigger_timeout_s: float = 10.0,
+        poll_interval_s: float = 0.1,
+        run_after_capture: bool = False,
+        captures_dir: str = "captures",
+        capture_name: str | None = None,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+        include_screenshot: bool = True,
+        screenshot_method: str = "auto",
+    ) -> dict:
+        """Configure pulse-width trigger, arm SINGLE, and save one event."""
+
+        return tool_handlers.scope_capture_pulse(
+            condition=condition,
+            source_channel=source_channel,
+            polarity=polarity,
+            width_s=width_s,
+            lower_width_s=lower_width_s,
+            upper_width_s=upper_width_s,
+            level_v=level_v,
+            channels=channels,
+            points=points,
+            memory_points=memory_points,
+            memory_start=memory_start,
+            memory_max_points=memory_max_points,
+            memory_chunk_points=memory_chunk_points,
+            memory_max_duration_s=memory_max_duration_s,
+            memory_max_capture_bytes=memory_max_capture_bytes,
             trigger_timeout_s=trigger_timeout_s,
             poll_interval_s=poll_interval_s,
             run_after_capture=run_after_capture,

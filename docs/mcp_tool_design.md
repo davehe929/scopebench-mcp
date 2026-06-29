@@ -189,6 +189,39 @@ Inputs:
 - level_v
 - mode if supported
 
+This tool remains the compatibility surface for edge trigger configuration.
+Advanced trigger types use separate strict schemas rather than overloading one
+generic trigger tool.
+
+### `scope_configure_pulse_trigger`
+
+Configure DHO800 pulse-width triggering and return authoritative device
+readback.
+
+Inputs:
+
+- `condition`: required `greater_than`, `less_than`, or `between`
+- `source_channel`: analog channel 1 through 4
+- `polarity`: `positive` or `negative`
+- `width_s`: required only for `greater_than` and `less_than`
+- `lower_width_s` and `upper_width_s`: both required only for `between`
+- `level_v`: optional pulse trigger level
+
+All widths must be finite and between `1 ns` and `10 s`. For `between`, the
+lower width must be strictly less than the upper width. Reject unsupported or
+ambiguous combinations before opening the transport.
+
+The DHO800 mapping is intentionally explicit:
+
+- `greater_than` -> `:TRIGger:PULSe:WHEN GREater` plus `LWIDth`
+- `less_than` -> `:TRIGger:PULSe:WHEN LESS` plus `UWIDth`
+- `between` -> `:TRIGger:PULSe:WHEN GLESs` plus both limits
+
+After the checked configuration batch, query mode, source, polarity,
+condition, applicable width limits, and level. Return semantic values together
+with raw readbacks. D3a configures the trigger only; D3b composes this state
+with bounded SINGLE evidence capture.
+
 ### `scope_configure_acquisition`
 
 Inputs:
@@ -520,6 +553,51 @@ timeout outcome, capture status, optional restore status, concise waveform
 summary, and evidence paths. A multi-channel response instead contains
 `channels`, ordered `channel_results`, common `alignment`, and
 `event_coherence`. Large arrays remain in files.
+
+### `scope_capture_pulse`
+
+Compose strict pulse-width trigger configuration with the existing bounded
+SINGLE state machine in one MCP call and one transport session.
+
+Inputs combine `scope_configure_pulse_trigger` with the bounded screen-evidence
+options from `scope_capture_single`. Single-channel evidence uses the trigger
+source channel. When `channels` is supplied for synchronized multi-channel
+evidence, it must include the trigger source channel.
+
+The operation must:
+
+1. Validate all trigger and capture inputs before opening the transport.
+2. Record pre-configuration scope status.
+3. Configure pulse-width trigger and query authoritative readback.
+4. Send `:SINGle` only after successful readback.
+5. Reuse the established timeout, STOP verification, waveform, screenshot,
+   multi-channel alignment, and optional RUN restoration paths.
+6. Include `trigger_configuration` in success, timeout, and capture metadata.
+
+The pulse-width trigger remains configured after success or timeout.
+`run_after_capture` controls acquisition state only; callers must explicitly
+restore edge trigger or apply another trigger configuration when finished.
+
+D3c adds optional same-event stopped-memory evidence through:
+
+- `memory_points`: omitted by default; enables RAW memory evidence when set
+- `memory_start`, default 1
+- `memory_max_points`, capped at 1M
+- `memory_chunk_points`
+- `memory_max_duration_s`
+- `memory_max_capture_bytes`
+
+The tool still arms exactly once. After STOP it saves bounded screen evidence,
+then queries pulse trigger again and reads source-channel RAW memory through the
+existing chunked D1 implementation without running or rearming. Screen and
+memory metadata share an `event_id`; memory files live under the event
+directory's `memory/` child. Each chunk verifies STOP and the error queue.
+
+Memory limits must validate before transport access. A later chunk failure is
+fatal to the requested combined operation, but the memory writer keeps partial
+`complete: false` metadata and completed CSV rows. If `run_after_capture=True`,
+the common capture error path still attempts verified RUN restoration. Omitted
+`memory_points` preserves the D3b screen-only behavior.
 
 ## Response Shape
 

@@ -30,6 +30,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_configure_channel`: configure display, coupling, probe ratio, scale, and offset.
 - `scope_configure_timebase`: configure main timebase scale and offset.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
+- `scope_configure_pulse_trigger`: configure positive/negative pulse-width triggering with strict greater-than, less-than, or between limits and device readback.
 - `scope_configure_acquisition`: configure acquisition type, memory depth, and averages where supported.
 - `scope_measure`: read concise instrument-side measurements from one or more channels without changing settings.
 - `scope_measure_statistics`: explicitly start, read, reset, or stop one instrument-side statistical measurement without a long blocking call.
@@ -39,6 +40,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_autoscale`: run autoscale only after explicit physical-setup confirmation, then read back settings.
 - `scope_control`: run, stop, or single-shot acquisition, then wait briefly and read back status.
 - `scope_capture_single`: arm one bounded single-trigger acquisition, save one or more displayed channels from the same STOP event, and optionally restore RUN with readback.
+- `scope_capture_pulse`: configure pulse-width trigger and run the bounded SINGLE evidence workflow in one connection, optionally adding bounded same-event RAW memory; the pulse trigger remains configured afterward.
 - `scope_acquire_screen`: acquire a limited screen waveform, save `metadata.json`, `waveform.csv`, `preview.png`, and optionally `screen.png`.
 - `scope_acquire_memory`: acquire bounded RAW stopped-memory waveform evidence and save files without returning raw arrays.
 - `scope_screenshot`: capture only the current oscilloscope screen image and metadata.
@@ -120,6 +122,11 @@ or verify the neighbor table before trusting a LAN result.
      current scale and acquisition state
    - do not emulate repeated front-panel knob nudges when an absolute setting
      is available
+   - for pulse-width trigger, use `width_s` only with `greater_than` or
+     `less_than`; use both `lower_width_s` and `upper_width_s` with `between`
+   - treat returned pulse mode, condition, limits, polarity, source, and level
+     as authoritative; do not infer successful configuration from command
+     writes alone
 6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle from one or more channels.
 7. Use `scope_measure_statistics` when drift, extrema, or jitter over multiple acquisitions matter. Start, return, and read later; do not simulate a long synchronous session.
 8. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
@@ -127,10 +134,11 @@ or verify the neighbor table before trusting a LAN result.
 10. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
 11. Use `scope_control` when acquisition state needs to be explicit before another operation.
 12. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
-13. Use `scope_screenshot` when the user only needs to inspect the current screen.
-14. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-15. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-16. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+13. Use `scope_capture_pulse` when pulse-width configuration and one bounded triggered event must be one operation. Ensure selected multi-channel evidence includes the trigger source, inspect `trigger_configuration`, and explicitly restore or replace the pulse trigger afterward. Add `memory_points` only when screen evidence is too coarse; set explicit point, chunk, duration, and disk limits, and treat partial `complete: false` memory metadata as incomplete evidence.
+14. Use `scope_screenshot` when the user only needs to inspect the current screen.
+15. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+16. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+17. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -158,6 +166,17 @@ Use `scope_capture_single` for a one-event workflow:
 - success leaves STOP unless `run_after_capture=True` was explicitly requested
 - inspect `state_transitions`, `timed_out`, and `status_after_restore` instead of
   assuming a command write proves the acquisition state
+
+Use `scope_capture_pulse` when the trigger and event evidence belong together:
+
+- pulse configuration/readback occurs before the one SINGLE arm in the same
+  connection
+- omitted `memory_points` keeps the bounded screen-only workflow
+- explicit `memory_points` adds source-channel RAW chunks from the same STOP
+  event under the capture directory's `memory/` child
+- compare the shared `event_id` in screen and memory metadata before claiming
+  same-event evidence
+- `run_after_capture` restores acquisition only; pulse trigger remains active
 
 Use `scope_screenshot` for a quick visual check:
 

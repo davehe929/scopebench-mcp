@@ -79,6 +79,148 @@ python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; prin
 Each configuration smoke test should return a `status` object with readback
 fields and should fail if the instrument SCPI error queue reports an error.
 
+### Pulse-Width Trigger D3a
+
+Before changing trigger state, record the current trigger mode, source, slope,
+level, sweep mode, and acquisition status. Use a known low-voltage repetitive
+signal on CH1 and choose a trigger level that crosses that signal.
+
+Validate USB/VISA readback for all three documented conditions:
+
+```powershell
+$env:PYTHONPATH='src'
+python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='greater_than', source_channel=1, polarity='positive', width_s=3e-6, level_v=0.14, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='less_than', source_channel=1, polarity='negative', width_s=5e-6, level_v=0.14, serial='DHO8N282100201'))"
+python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='between', source_channel=1, polarity='positive', lower_width_s=2e-6, upper_width_s=5e-6, level_v=0.14, serial='DHO8N282100201'))"
+```
+
+For every response, confirm:
+
+- mode readback is pulse width
+- source, polarity, condition, applicable limits, and level match device readback
+- greater-than returns only a lower limit
+- less-than returns only an upper limit
+- between returns both ordered limits
+- `:SYSTem:ERRor?` remains clean and `*IDN?` still responds
+
+Repeat one representative condition over router LAN using
+`transport='lan', host='192.168.42.3', port=5555`. Restore the original trigger
+configuration and acquisition state afterward. This D3a test validates
+configuration/readback only; bounded SINGLE composition belongs to D3b.
+
+Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+`00.01.05`:
+
+- USB/VISA returned exact semantic and raw readback for positive
+  `greater_than 3 us`, negative `less_than 5 us`, and positive `between 2 us
+  and 5 us`.
+- Device condition readbacks were `GRE`, `LESS`, and `GLES`; mode was `PULS`
+  and source was `CHAN1`.
+- Applicable limits were shaped correctly: lower only, upper only, and both
+  ordered limits respectively.
+- Router LAN port `5555` repeated positive `greater_than 3 us` with matching
+  mode, source, polarity, condition, limit, and `0.148547 V` level readback.
+- `*IDN?` remained responsive after both transport tests.
+- The original `EDGE`, CH1, positive slope, `0.148547 V` trigger and active
+  `TD` acquisition were restored. Final USB and LAN status matched.
+- No waveform or screenshot binary block was requested during D3a.
+
+### Pulse-Width SINGLE Capture D3b
+
+Use a known low-voltage repetitive pulse on CH1. Measure its approximate pulse
+width first, then choose a condition that should occur reliably. Record the
+original trigger and acquisition state before the test.
+
+Run one bounded USB/VISA capture with a small screen point count. Confirm that
+pulse configuration/readback commands precede `:SINGle`, the acquisition
+reaches STOP, waveform and optional screenshot evidence are valid, and
+`metadata.json` records operation type `pulse_width_single_capture` plus the
+same `trigger_configuration` returned by the handler.
+
+Repeat one representative capture over router LAN port `5555`. Compare trigger
+readback, point count, sample interval, summary, and evidence files. Test one
+short timeout condition separately and confirm it sends STOP without reading a
+waveform. Restore the original edge trigger and acquisition state in a
+`finally` path.
+
+Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+`00.01.05`:
+
+- CH1 measured `1 kHz`, `1 ms` period, `50%` positive duty, and about
+  `0.307 Vpp`; positive pulse width was therefore about `500 us`.
+- USB/VISA and router LAN both used positive `greater_than 250 us` at
+  `0.148835 V` and observed `WAIT -> STOP`.
+- Each path saved 1000 points with `2 us` X increment and `1.998 ms` span,
+  plus valid CSV, local preview PNG, and `1024 x 600` scope screenshot.
+- Metadata operation type was `pulse_width_single_capture` and contained the
+  same `PULS`, `CHAN1`, `POS`, `GRE`, lower `250 us`, and level readback
+  returned by the handler.
+- Both screenshots visibly showed the same stable square-wave event and STOP
+  state. USB reported about `0.3072 Vpp`; LAN reported about `0.3021 Vpp` in
+  separate acquisitions.
+- `run_after_capture=True` restored active `TD` after each success while pulse
+  trigger remained configured as documented.
+- A USB positive `greater_than 10 s` request timed out after `0.5 s`, observed
+  WAIT, sent STOP, returned no files, and performed no waveform or screenshot
+  binary transfer.
+- `*IDN?` remained responsive after USB and LAN captures. The final cleanup
+  restored the original edge trigger and active `TD` state; USB and LAN status
+  matched.
+
+### Pulse-Width Same-Event Memory D3c
+
+Start from the same known low-voltage repetitive pulse used for D3b. Request a
+small screen waveform and an intentional bounded RAW memory range in one
+`scope_capture_pulse` call. Begin conservatively, for example 10k memory
+points, before repeating the verified 250k/100k-chunk D1 scale.
+
+Confirm:
+
+- exactly one SINGLE arm reaches STOP
+- screen waveform, optional screenshot, and every memory chunk are read before
+  any RUN restoration
+- memory available depth and requested range are valid
+- all chunks remain STOP and pass the SCPI error queue
+- screen metadata and `memory/metadata.json` contain the same event ID
+- memory metadata is complete, CSV rows equal points plus header, and preview
+  is valid
+- `run_after_capture=True` restores active acquisition after all evidence
+- original edge trigger and acquisition state are restored in final cleanup
+
+Repeat representative bounded evidence over router LAN port `5555`. Do not
+raise the public 1M cap from this test.
+
+Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+`00.01.05`:
+
+- At the original 10k record depth, USB/VISA and router LAN each saved 1000
+  screen points, one 10k RAW chunk, local screen and memory previews, and a
+  valid `1024 x 600` scope screenshot.
+- Each 10k memory CSV contained 10001 lines. Screen and memory metadata used
+  the same event ID and recorded one SINGLE arm plus same-event STOP evidence.
+- The 10k RAW result used `400 ns` X increment and `3.9996 ms` span. USB
+  returned about `0.3038 Vpp`; LAN returned about `0.3021 Vpp` in separate
+  events.
+- Both 10k screenshots visibly showed the stable CH1/CH2 square waves, pulse
+  trigger marker, and STOP state. RAW memory intentionally captured only the
+  CH1 pulse trigger source.
+- The record depth was then changed from 10k to 1M and allowed to acquire.
+  USB and LAN each saved 250k RAW points as contiguous `1..100000`,
+  `100001..200000`, and `200001..250000` chunks.
+- Both 250k results reported 1M available points, `3.2 ns` X increment,
+  `799.9968 us` span, 250001 CSV lines, valid memory previews, and matching
+  event IDs across metadata. USB memory writing took about `1.50 s`; LAN took
+  about `1.77 s`.
+- USB and LAN 250k summaries both returned about `0.3072 Vpp`. No screenshot
+  was requested for the larger parity captures.
+- Some fast events reached a stable immediate STOP before polling observed
+  WAIT; the existing bounded confirmation path accepted them. Other captures
+  explicitly observed `WAIT -> STOP`. All were one-arm SINGLE events.
+- `run_after_capture=True` restored active `TD` only after all requested
+  evidence. `*IDN?` remained responsive after USB and LAN binary transfers.
+- Final cleanup restored EDGE, CH1 positive trigger at `0.148835 V`, 10k
+  memory depth, and active `TD`; final USB and LAN status matched.
+
 Absolute position and readback regression:
 
 1. Record the original CH1 scale/offset, main timebase scale/offset, and

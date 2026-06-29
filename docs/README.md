@@ -16,6 +16,9 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 - `mcp_tool_design.md`
   MCP tool names, inputs, and response-shape draft.
 
+- `client_platform_compatibility.md`
+  MCP client, Agent Skill, macOS, and hardware-transport compatibility boundaries.
+
 ## Project Notes
 
 - `product_scope.md`
