@@ -6,8 +6,31 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 - Working branch: `codex/chunked-deep-capture`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
-- Package version: `0.3.0`; final release commit and local
-  `scope-mcp-v0.3.0` tag are pending.
+- Package version: `0.3.0`.
+- Stable release commit: `eeb884f release: prepare v0.3.0`.
+- Local annotated release tag: `scope-mcp-v0.3.0`.
+
+## Resume Entry
+
+v0.3.0 is complete. The next milestone is v0.3.1 compatibility validation and
+end-to-end dogfooding, not a new instrument feature.
+
+Start with a fresh Windows Codex client workflow using only the documented
+stdio MCP server and canonical `skill/scope-mcp/SKILL.md`. Do not use internal
+Python smoke scripts as a substitute for this first user-path test. Give the
+agent a real oscilloscope objective and observe discovery, tool choice,
+measurement, screenshot/capture evidence, error handling, output size, state
+restoration, and overall setup friction.
+
+After the Windows Codex path, validate macOS over LAN and WebControl, then one
+additional stdio MCP client such as Cursor or Claude Code. Direct scope USB on
+macOS/Linux is not implemented. The current verified/expected boundary and
+client-specific skill locations are in
+`docs/client_platform_compatibility.md`.
+
+Do not touch real hardware until the user explicitly confirms that the scope
+is powered and connected. Preserve the existing task loop and show change/test
+summaries before every commit.
 
 ## Implemented
 
@@ -296,14 +319,29 @@ request terminator consumption over every transport.
 Current local code restores the transport boundary: driver operations request
 exact payloads, VisaTransport never reads an extra terminator byte, and
 TCPTransport drains optional socket `LF`/`CRLF` framing internally. Local
-regression tests cover both sides; hardware revalidation is pending a user-
-confirmed scope reboot.
+regression tests cover both sides. Subsequent USB/VISA and LAN screenshot,
+screen-waveform, and same-event memory smoke tests completed without another
+extra-byte read or instrument hang. This exact-length rule remains mandatory.
 
 ## Next Work
 
 The original five-task execution plan and the follow-on measurement, autoscale,
-memory-capture, acquisition-control, and LAN-parity work are complete on the
-verified DHO804D.
+memory-capture, acquisition-control, LAN-parity, WebControl, and v0.3.0 advanced
+acquisition work are complete on the verified DHO804D.
+
+The next work is v0.3.1 compatibility validation and end-to-end use:
+
+1. Exercise the installed MCP server plus canonical skill from a fresh Windows
+   Codex conversation, using a real user objective and no internal test script.
+2. Record setup friction, tool-selection mistakes, response-shape problems,
+   evidence usability, latency, safety prompts, and state restoration.
+3. Validate macOS LAN and WebControl before changing those paths from
+   "expected" to "hardware-verified" in public documentation.
+4. Validate one second stdio MCP client, then decide whether client-specific
+   config examples or installers belong in v0.3.1.
+5. Put possibilities in the local Idea Bank, known costs in Technical Debt,
+   and reusable changed practice in Lessons Learned. Promote only confirmed
+   public behavior into the roadmap or compatibility documentation.
 
 Current local status:
 
@@ -358,7 +396,14 @@ Current local status:
   screenshots, screen waveform, synchronized multi-channel SINGLE, and
   read-only WebControl capture passed. Static LAN settings survived
   power-off/power-on. No WAN exposure was configured.
-- Commits: Task 1-4 committed as `ad70752`; Task 5 committed as `21b0190`; USB MVP checkpoint committed as `9b2ef5d`; `scope_measure` committed as `3df5453`; measurement smoke-test docs committed as `ce89bc4`; `scope_autoscale` committed as `c6f1786`; `scope_acquire_memory` committed as `2c5899e`; `scope_control` committed as `3622390`; delayed control readback committed as `6e302aa`; LAN configuration and parity validation committed as `01f465a` and `0565080`; WebControl W1 and W2 committed as `f8a3ab4` and `fe65d46`.
+
+Recent release checkpoints:
+
+- `1596f7e release: prepare v0.2.0` (`scope-mcp-v0.2.0`)
+- `9f6ac79 feat: add chunked deep-memory capture`
+- `7965104 feat: add bounded measurement statistics`
+- `79fa1e4 feat: add pulse-width triggered evidence capture`
+- `eeb884f release: prepare v0.3.0` (`scope-mcp-v0.3.0`)
 
 Current WebControl checkpoint:
 
