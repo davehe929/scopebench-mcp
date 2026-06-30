@@ -42,6 +42,20 @@ Official references:
 - [CodeBuddy MCP](https://staging-codebuddy.tencent.com/docs/ide/User-guide/MCP)
 - [CodeBuddy Skills](https://staging-codebuddy.tencent.com/docs/ide/Features/Skills)
 
+## Verified Client Workflow
+
+Windows Codex app end-to-end use was hardware-validated on 2026-06-30 with the
+canonical `scope-mcp` skill, the installed stdio MCP entry point, and a DHO804D
+over USB/VISA. The workflow discovered and identified the scope, saved CH1/CH2
+state, applied temporary channel/timebase settings, read multi-channel
+measurements, captured both channels from one SINGLE event, restored RUN, and
+verified the original instrument state.
+
+On the tested installation, first-time setup required an explicit executable
+path for the venv-installed `scope-mcp.exe`, a link from a Codex skill discovery
+directory to `skill/scope-mcp/`, and a fresh Codex conversation after adding
+the MCP server. This is a verified setup path, not yet an automated installer.
+
 ## Platform And Hardware Boundary
 
 The Python package and stdio MCP entry point are platform-oriented, but the

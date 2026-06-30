@@ -193,6 +193,10 @@ Use `scope_acquire_screen` for small evidence captures:
 - trigger sanity
 - saved CSV/JSON evidence for later inspection
 
+Treat `points` as a requested upper bound for NORMAL screen waveforms. Compare
+`requested_points` with returned `points` or `alignment.points`; the instrument
+may return fewer display samples, and the tool deliberately does not pad them.
+
 Use `scope_measure` for quick numerical checks:
 
 - frequency or period
@@ -206,12 +210,20 @@ value as an already scaled percentage.
 Pass `channels=[1, 2, ...]` for independent per-channel values. This does not
 freeze one shared event. Use `scope_measure_timing` for the DHO800's built-in
 RR/RF/FR/FF delay or phase calculation between two enabled signal channels.
+Use only `rr_delay`, `rf_delay`, `fr_delay`, `ff_delay`, `rr_phase`,
+`rf_phase`, `fr_phase`, or `ff_phase` in the `measurements` list.
 For delay, a negative result means source A's selected edge occurs after source
 B's selected edge. Use synchronized multi-channel SINGLE capture when waveform
 evidence from one physical event is required.
 
 Treat invalid or sentinel measurement values as inconclusive. Do not turn a
 failed instrument measurement into a confident claim.
+
+Before amplitude or edge-timing measurements, confirm that the full waveform
+fits the displayed vertical window. Account for both Vpp and DC level; a
+unipolar 0-to-3 V signal can clip at settings that would fit a centered 3 Vpp
+signal. If the screen capture clips, adjust scale or absolute offset and repeat
+the measurement instead of interpreting sentinel values.
 
 For statistical measurements, distinguish configured `sample_count` from the
 returned accumulated `count`. `start` and `reset` return immediately; call

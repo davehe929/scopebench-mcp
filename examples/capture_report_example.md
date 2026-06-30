@@ -1,6 +1,8 @@
 ﻿# Example Capture Report
 
 This example follows the current `scope_acquire_screen` response shape. The exact values depend on the connected instrument and signal.
+Here the caller requested 2000 NORMAL screen points and the instrument returned
+1000; the saved files contain the actual unpadded payload.
 
 ```json
 {
@@ -13,6 +15,7 @@ This example follows the current `scope_acquire_screen` response shape. The exac
   "transport": "usb",
   "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
   "channel": 1,
+  "requested_points": 2000,
   "points": 1000,
   "time_span_s": 0.00999,
   "x_increment_s": 0.00001,

@@ -12,15 +12,23 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 ## Resume Entry
 
-v0.3.0 is complete. The next milestone is v0.3.1 compatibility validation and
-end-to-end dogfooding, not a new instrument feature.
+v0.3.0 is complete. The active milestone is v0.3.1 compatibility validation
+and end-to-end dogfooding, not a new instrument feature.
 
-Start with a fresh Windows Codex client workflow using only the documented
-stdio MCP server and canonical `skill/scope-mcp/SKILL.md`. Do not use internal
-Python smoke scripts as a substitute for this first user-path test. Give the
-agent a real oscilloscope objective and observe discovery, tool choice,
-measurement, screenshot/capture evidence, error handling, output size, state
-restoration, and overall setup friction.
+The first Windows Codex app workflow completed on 2026-06-30 using only the
+installed stdio MCP server and canonical skill. It exercised DHO804D USB
+discovery, identity/status, temporary CH1/CH2 configuration, multi-channel
+measurements, synchronized SINGLE evidence, RUN restoration, and final state
+verification without an internal hardware script. The scope is currently
+powered off; ask for fresh operator confirmation before any follow-up hardware
+test.
+
+The Windows workflow exposed three immediate follow-ups: enumerate accepted
+timing names in the callable MCP schema, report requested and actual screen
+point counts separately, and make the skill account for DC level before
+amplitude/timing measurements. A one-time front-panel "remote command execution
+error" remains unattributed. The invalid `delay_rr` client argument was rejected
+before transport open and therefore cannot be its direct cause.
 
 After the Windows Codex path, validate macOS over LAN and WebControl, then one
 additional stdio MCP client such as Cursor or Claude Code. Direct scope USB on
@@ -331,10 +339,10 @@ acquisition work are complete on the verified DHO804D.
 
 The next work is v0.3.1 compatibility validation and end-to-end use:
 
-1. Exercise the installed MCP server plus canonical skill from a fresh Windows
-   Codex conversation, using a real user objective and no internal test script.
-2. Record setup friction, tool-selection mistakes, response-shape problems,
-   evidence usability, latency, safety prompts, and state restoration.
+1. Finish the no-hardware schema, response-shape, skill, and documentation
+   follow-ups from the completed Windows Codex workflow.
+2. Run a focused, operator-approved hardware retest only if needed to attribute
+   the front-panel error or verify corrected unclipped amplitude/timing results.
 3. Validate macOS LAN and WebControl before changing those paths from
    "expected" to "hardware-verified" in public documentation.
 4. Validate one second stdio MCP client, then decide whether client-specific

@@ -211,6 +211,12 @@ Typical workflow:
 17. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 18. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
+For `scope_acquire_screen` and the screen-waveform portion of SINGLE capture,
+`points` is a requested upper bound. The DHO800 NORMAL waveform source may
+return fewer display points. Compare `requested_points` with the returned
+`points` or multi-channel `alignment.points`; saved CSV files always contain
+the actual device payload without padding.
+
 `scope_measure_statistics` never waits for `sample_count` acquisitions inside
 one MCP call. `start` configures one measurement, enables statistics, and
 resets history globally; `read` immediately returns current, minimum, maximum,

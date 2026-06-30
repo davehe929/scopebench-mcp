@@ -236,6 +236,10 @@ Acquisition settings affect waveform semantics and capture duration. Tools shoul
 
 Read the current screen waveform with a limited point count.
 
+The `points` input is a request, not a guarantee in NORMAL screen mode. Return
+both `requested_points` and the actual `points` from the waveform preamble and
+payload. Never synthesize or pad points when the device returns fewer samples.
+
 Return:
 
 - metadata
@@ -396,6 +400,10 @@ phase values use degrees. The command shape is
 `:MEASure:ITEM? <item>,CHANnel<a>,CHANnel<b>`. Under the DHO800 definition, a
 negative delay means source A's selected edge occurs after source B's selected
 edge. Invalid/sentinel values remain explicit and inconclusive.
+
+Expose the supported measurement names as the array-item enum in the MCP input
+schema. Invalid names must be rejected before target resolution or transport
+open so a client-side naming mistake cannot reach the instrument.
 
 The tool is read-only. It should not configure the scope or add measurements to
 the front-panel measurement table. It queries instrument-side measurement values

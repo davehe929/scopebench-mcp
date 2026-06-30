@@ -524,6 +524,13 @@ class ToolHandlerTests(unittest.TestCase):
                 source_channel_b=2,
                 transport_factory=factory,
             )
+        with self.assertRaisesRegex(ValueError, "Unsupported timing measurement"):
+            scope_measure_timing(
+                source_channel_a=1,
+                source_channel_b=2,
+                measurements=["delay_rr"],
+                transport_factory=factory,
+            )
         self.assertEqual(opened, [])
 
     def test_scope_cursor_measure_returns_structured_readback(self) -> None:
@@ -760,7 +767,7 @@ class ToolHandlerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             result = scope_capture_single(
                 channels=[1, 2],
-                points=4,
+                points=8,
                 trigger_timeout_s=1,
                 poll_interval_s=0.1,
                 captures_dir=tmpdir,
@@ -775,6 +782,8 @@ class ToolHandlerTests(unittest.TestCase):
             )
 
         self.assertEqual(result["channels"], [1, 2])
+        self.assertEqual(result["requested_points"], 8)
+        self.assertEqual(result["alignment"]["points"], 4)
         self.assertEqual([item["channel"] for item in result["channel_results"]], [1, 2])
         self.assertEqual(result["event_coherence"]["single_arm_count"], 1)
         self.assertTrue(result["event_coherence"]["stopped_during_all_reads"])
@@ -785,6 +794,7 @@ class ToolHandlerTests(unittest.TestCase):
             [item["channel"] for item in metadata["channel_results"]],
             [1, 2],
         )
+        self.assertEqual(metadata["operation"]["requested_points"], 8)
 
     def test_scope_capture_single_multichannel_restores_run_after_read_failure(self) -> None:
         responses = make_responses() | {
@@ -1216,7 +1226,7 @@ class ToolHandlerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             result = scope_acquire_screen(
                 channel=1,
-                points=4,
+                points=8,
                 captures_dir=tmpdir,
                 capture_name="mcp_capture",
                 transport_factory=lambda target: FakeTransport(
@@ -1228,6 +1238,7 @@ class ToolHandlerTests(unittest.TestCase):
                 ),
             )
             self.assertEqual(result["instrument"]["serial"], "SN123")
+            self.assertEqual(result["requested_points"], 8)
             self.assertEqual(result["points"], 4)
             self.assertEqual(result["summary"]["vpp_v"], 0.30000000000000004)
 
@@ -1245,6 +1256,7 @@ class ToolHandlerTests(unittest.TestCase):
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertEqual(metadata["instrument"]["model"], "DHO804D")
             self.assertEqual(metadata["status"]["trigger_status"], "RUN")
+            self.assertEqual(metadata["operation"]["requested_points"], 8)
 
     def test_scope_acquire_screen_rejects_large_screen_requests(self) -> None:
         with self.assertRaises(ValueError):

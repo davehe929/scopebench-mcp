@@ -341,6 +341,26 @@ Implementation status: D1, D2, and D3 are complete. Package version, release
 notes, final no-hardware verification, and public-tree dry run are complete;
 the release commit and local tag close the milestone.
 
+### v0.3.1 - Client Compatibility And End-To-End Dogfooding
+
+Goal: validate the released MCP server and canonical skill through real client
+workflows before adding another instrument feature.
+
+- Validate a fresh Windows Codex app workflow using only the stdio MCP server
+  and canonical skill, with no internal hardware scripts.
+  - status: complete on 2026-06-30 with DHO804D USB/VISA
+  - discovery, identity/status, temporary CH1/CH2 configuration,
+    multi-channel measurements, synchronized SINGLE evidence, RUN restore, and
+    final state verification all completed through formal MCP calls
+  - dogfooding exposed timing-name discoverability, requested-versus-returned
+    screen point clarity, and the need to account for DC level before
+    instrument-side amplitude/timing measurements
+- Validate macOS over LAN and WebControl before changing those paths from
+  expected to hardware-verified.
+- Validate one additional stdio MCP client such as Cursor or Claude Code.
+- Decide from the observed setup friction whether client-specific config
+  examples or a skill-link installer belong in v0.3.1.
+
 ### v0.4.0 - Digital Bus Decode
 
 Goal: return concise structured protocol evidence instead of relying only on a

@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+from typing import Literal, TypeAlias
+
 from scope_mcp import tool_handlers
+
+
+TimingMeasurementName: TypeAlias = Literal[
+    "rr_delay",
+    "rf_delay",
+    "fr_delay",
+    "ff_delay",
+    "rr_phase",
+    "rf_phase",
+    "fr_phase",
+    "ff_phase",
+]
 
 
 def create_server():
@@ -362,7 +376,7 @@ def create_server():
     def scope_measure_timing(
         source_channel_a: int,
         source_channel_b: int,
-        measurements: list[str] | None = None,
+        measurements: list[TimingMeasurementName] | None = None,
         transport: str = "usb",
         resource: str | None = None,
         serial: str | None = None,
@@ -370,7 +384,7 @@ def create_server():
         port: int = 5555,
         timeout_ms: int = 5000,
     ) -> dict:
-        """Read two-channel edge delay and phase measurements."""
+        """Read RR/RF/FR/FF delay or phase between two analog channels."""
 
         return tool_handlers.scope_measure_timing(
             source_channel_a=source_channel_a,
