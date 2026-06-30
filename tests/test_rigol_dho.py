@@ -111,6 +111,28 @@ class RigolDhoDriverTests(unittest.TestCase):
         self.assertEqual(transport.commands[-1], "<BINARY_BLOCK>")
         self.assertEqual(transport.binary_reads, [False])
 
+    def test_read_screen_waveform_clamps_normal_stop_to_device_limit(self) -> None:
+        transport = FakeTransport(
+            responses={
+                ":WAVeform:PREamble?": "0,0,1000,0,0.001,0,0,0.1,0,0",
+            },
+            binary_payload=bytes(1000),
+        )
+
+        waveform = read_screen_waveform(transport, channel=1, points=2000)
+
+        self.assertEqual(len(waveform.raw), 1000)
+        self.assertIn(":WAVeform:STOP 1000", transport.commands)
+        self.assertNotIn(":WAVeform:STOP 2000", transport.commands)
+
+    def test_read_screen_waveform_rejects_nonpositive_points_before_io(self) -> None:
+        transport = FakeTransport()
+
+        with self.assertRaisesRegex(ValueError, "points must be positive"):
+            read_screen_waveform(transport, channel=1, points=0)
+
+        self.assertEqual(transport.commands, [])
+
     def test_read_memory_waveform_requires_stop_state_by_default(self) -> None:
         transport = FakeTransport({":TRIGger:STATus?": "RUN"})
         with self.assertRaisesRegex(Exception, "requires STOP state"):
@@ -252,6 +274,32 @@ class RigolDhoDriverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "offset_v must be a finite number"):
             configure_channel(transport, channel=1, offset_v=float("nan"))
         self.assertEqual(transport.commands, [])
+
+    def test_configure_channel_disables_display_after_parameter_writes(self) -> None:
+        transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})
+
+        configure_channel(
+            transport,
+            channel=2,
+            enabled=False,
+            coupling="dc",
+            scale_v_per_div=0.05,
+            offset_v=0,
+            probe_ratio=1,
+        )
+
+        self.assertEqual(
+            transport.commands,
+            [
+                "*CLS",
+                ":CHANnel2:COUPling DC",
+                ":CHANnel2:PROBe 1",
+                ":CHANnel2:SCALe 0.05",
+                ":CHANnel2:OFFSet 0",
+                ":CHANnel2:DISPlay OFF",
+                ":SYSTem:ERRor?",
+            ],
+        )
 
     def test_configure_timebase_trigger_and_acquisition(self) -> None:
         transport = FakeTransport({":SYSTem:ERRor?": '0,"No error"'})

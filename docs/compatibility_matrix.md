@@ -18,6 +18,29 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 
 ## Validation Log
 
+### 2026-06-30 - Windows Codex Fresh-Process Fix Retest
+
+Validated two dogfood fixes through the installed stdio MCP server and
+canonical skill, without an internal hardware script. The first control run
+used a long-lived MCP process that predated the source edit: a 1000-point
+two-channel SINGLE capture passed, while the following 2000-point request
+reproduced the front-panel remote-command error. This established that the
+client process had to be restarted before testing the edited driver.
+
+A fresh Codex conversation then repeated the corrected behavior twice. In both
+runs, a requested 2000-point DHO800 NORMAL capture returned exactly 1000 points
+and produced no front-panel error. Each saved CSV contained 1000 samples plus
+its header. The second run captured the full 0-to-3 V square wave at
+approximately `2.970 Vpp`; the first intentionally retained the original
+clipped display settings because its purpose was SCPI-range validation.
+
+Both fresh-process runs also restored channel coupling, probe ratio, scale, and
+offset in the same `scope_configure_channel` call as `enabled=false`. The
+parameter readback persisted after display-off, no front-panel error appeared,
+and the original instrument state was restored. Local evidence directories are
+`captures/retest_ch1_requested_2000/` and
+`captures/retest2_ch1_requested_2000/`.
+
 ### 2026-06-28 - DHO804D X1 Pro Router LAN Smoke Test
 
 Validated the intended wireless bench topology with a Beirui Pgyer X1 Pro:

@@ -355,6 +355,16 @@ workflows before adding another instrument feature.
   - dogfooding exposed timing-name discoverability, requested-versus-returned
     screen point clarity, and the need to account for DC level before
     instrument-side amplitude/timing measurements
+  - schema enums and requested-versus-actual response fields are implemented;
+    a numbered follow-up isolated the front-panel error to a 2000-point NORMAL
+    capture and exposed disabled-channel restore ordering
+  - local fixes now bound DHO800 NORMAL `STOP` to 1000 and apply channel
+    parameters before display-off; a fresh MCP process passed both fixes twice
+    on the DHO804D without a front-panel error
+  - a stale-process control reproduced the old 2000-point error, confirming
+    that MCP must be restarted after server source changes before dogfooding
+  - accepted ordinary measurement names still need callable-schema discovery;
+    `minimum` was rejected where the supported name is `min`
 - Validate macOS over LAN and WebControl before changing those paths from
   expected to hardware-verified.
 - Validate one additional stdio MCP client such as Cursor or Claude Code.

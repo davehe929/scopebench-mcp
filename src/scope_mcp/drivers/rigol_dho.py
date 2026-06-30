@@ -29,6 +29,10 @@ STATUS_QUERIES = [
 ]
 
 
+# DHO800/DHO900 Programming Guide: NORMAL START/STOP range is 1 through 1000.
+_NORMAL_WAVEFORM_MAX_POINTS = 1000
+
+
 def identify(scope: BaseTransport) -> str:
     return scope.query("*IDN?")
 
@@ -112,8 +116,8 @@ def configure_channel(
     probe_ratio: float | None = None,
 ) -> None:
     commands: list[str] = []
-    if enabled is not None:
-        commands.append(f":CHANnel{channel}:DISPlay {_bool_on_off(enabled)}")
+    if enabled is True:
+        commands.append(f":CHANnel{channel}:DISPlay ON")
     if coupling is not None:
         commands.append(f":CHANnel{channel}:COUPling {_normalize_choice(coupling, _COUPLINGS)}")
     if probe_ratio is not None:
@@ -125,6 +129,8 @@ def configure_channel(
     if offset_v is not None:
         validate_position_offset(offset_v, "offset_v")
         commands.append(f":CHANnel{channel}:OFFSet {offset_v:g}")
+    if enabled is False:
+        commands.append(f":CHANnel{channel}:DISPlay OFF")
     _write_checked(scope, commands)
 
 
@@ -1247,23 +1253,22 @@ def _normalize_memory_depth(memory_depth: str | int) -> str:
     return normalized
 
 
-def _bool_on_off(value: bool) -> str:
-    return "ON" if value else "OFF"
-
-
 def _require_positive(value: float, label: str) -> None:
     if value <= 0:
         raise ValueError(f"{label} must be positive.")
 
 
 def read_screen_waveform(scope: BaseTransport, channel: int, points: int) -> Waveform:
+    if points <= 0:
+        raise ValueError("points must be positive.")
+    selected_points = min(points, _NORMAL_WAVEFORM_MAX_POINTS)
     with scope.locked():
         for command in [
             f":WAVeform:SOURce CHANnel{channel}",
             ":WAVeform:MODE NORMal",
             ":WAVeform:FORMat BYTE",
             ":WAVeform:STARt 1",
-            f":WAVeform:STOP {points}",
+            f":WAVeform:STOP {selected_points}",
         ]:
             scope.write(command + "\n")
 

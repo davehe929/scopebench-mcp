@@ -56,6 +56,12 @@ path for the venv-installed `scope-mcp.exe`, a link from a Codex skill discovery
 directory to `skill/scope-mcp/`, and a fresh Codex conversation after adding
 the MCP server. This is a verified setup path, not yet an automated installer.
 
+The stdio server is a long-lived Python process and does not hot-reload source
+edits. After changing server or driver code, restart the client's MCP connection
+or open a fresh conversation before hardware validation. A 2026-06-30 control
+run in a stale Codex conversation reproduced an already-fixed SCPI range error;
+two fresh-process repeats then passed without the front-panel error.
+
 ## Platform And Hardware Boundary
 
 The Python package and stdio MCP entry point are platform-oriented, but the

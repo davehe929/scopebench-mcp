@@ -236,9 +236,11 @@ Acquisition settings affect waveform semantics and capture duration. Tools shoul
 
 Read the current screen waveform with a limited point count.
 
-The `points` input is a request, not a guarantee in NORMAL screen mode. Return
-both `requested_points` and the actual `points` from the waveform preamble and
-payload. Never synthesize or pad points when the device returns fewer samples.
+The `points` input is a request, not a guarantee in NORMAL screen mode. The
+DHO800 driver must bound `:WAVeform:STOP` to the documented NORMAL range of
+1 through 1000, while preserving the original request in `requested_points`.
+Return actual `points` from the waveform preamble and payload. Never synthesize
+or pad points when the device returns fewer samples.
 
 Return:
 
@@ -526,7 +528,8 @@ screen evidence.
 Inputs:
 
 - channel
-- points: screen waveform point count, default `1000`, maximum `100000`
+- points: requested screen waveform point count, default `1000`, public safety
+  cap `100000`; the DHO800 NORMAL SCPI read window is bounded to `1000`
 - trigger_timeout_s: bounded wait, `0.1` to `300` seconds
 - poll_interval_s: trigger-status polling interval, `0.01` to `5` seconds
 - run_after_capture: explicitly restore continuous acquisition after success

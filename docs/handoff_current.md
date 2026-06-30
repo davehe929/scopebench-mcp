@@ -23,12 +23,26 @@ verification without an internal hardware script. The scope is currently
 powered off; ask for fresh operator confirmation before any follow-up hardware
 test.
 
-The Windows workflow exposed three immediate follow-ups: enumerate accepted
-timing names in the callable MCP schema, report requested and actual screen
-point counts separately, and make the skill account for DC level before
-amplitude/timing measurements. A one-time front-panel "remote command execution
-error" remains unattributed. The invalid `delay_rr` client argument was rejected
-before transport open and therefore cannot be its direct cause.
+The first Windows workflow follow-ups are implemented: accepted timing names
+are enumerated in the callable MCP schema, screen responses distinguish
+requested from actual points, and the skill accounts for DC level before
+amplitude/timing measurements. A numbered follow-up correlated the front-panel
+"remote command execution error" with a 2000-point NORMAL capture. The DHO800
+manual limits NORMAL `:WAVeform:STOP` to 1000, and the saved preamble confirmed
+that only 1000 points were available. The same retest showed that disabling CH2
+before restoring its hidden parameters left scale and offset unchanged.
+
+The fixes bound the NORMAL SCPI window to 1000 while preserving
+`requested_points`, and order display-off after channel parameter writes. A
+fresh MCP process repeated both fixes twice on the DHO804D: 2000-point requests
+returned 1000 valid points without a front-panel error, and one-call parameter
+restore plus `enabled=false` preserved the requested hidden settings. The
+instrument was restored and is powered off.
+
+The first attempted retest used a long-lived MCP process started before the
+source edit and reproduced the old 2000-point front-panel error. Stdio MCP
+servers do not hot-reload imported Python; restart the client MCP connection or
+open a fresh conversation before treating post-edit hardware results as valid.
 
 After the Windows Codex path, validate macOS over LAN and WebControl, then one
 additional stdio MCP client such as Cursor or Claude Code. Direct scope USB on
@@ -339,15 +353,14 @@ acquisition work are complete on the verified DHO804D.
 
 The next work is v0.3.1 compatibility validation and end-to-end use:
 
-1. Finish the no-hardware schema, response-shape, skill, and documentation
-   follow-ups from the completed Windows Codex workflow.
-2. Run a focused, operator-approved hardware retest only if needed to attribute
-   the front-panel error or verify corrected unclipped amplitude/timing results.
-3. Validate macOS LAN and WebControl before changing those paths from
+1. Enumerate accepted `scope_measure.measurements` names in the callable schema;
+   a dogfood call using `minimum` instead of `min` exposed the same
+   discoverability problem previously fixed for timing names.
+2. Validate macOS LAN and WebControl before changing those paths from
    "expected" to "hardware-verified" in public documentation.
-4. Validate one second stdio MCP client, then decide whether client-specific
+3. Validate one second stdio MCP client, then decide whether client-specific
    config examples or installers belong in v0.3.1.
-5. Put possibilities in the local Idea Bank, known costs in Technical Debt,
+4. Put possibilities in the local Idea Bank, known costs in Technical Debt,
    and reusable changed practice in Lessons Learned. Promote only confirmed
    public behavior into the roadmap or compatibility documentation.
 

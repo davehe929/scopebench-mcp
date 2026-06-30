@@ -196,6 +196,8 @@ Use `scope_acquire_screen` for small evidence captures:
 Treat `points` as a requested upper bound for NORMAL screen waveforms. Compare
 `requested_points` with returned `points` or `alignment.points`; the instrument
 may return fewer display samples, and the tool deliberately does not pad them.
+On DHO800, NORMAL reads are bounded to the documented 1000-point SCPI range;
+request deep-memory evidence when more samples are actually required.
 
 Use `scope_measure` for quick numerical checks:
 
@@ -231,9 +233,10 @@ returned accumulated `count`. `start` and `reset` return immediately; call
 instrument statistics, and stop disables the shared statistics display, so
 coordinate with other users of the front panel or remote interfaces.
 
-Use small point counts first, such as `1000` or `2000`, unless the user asks for
-more detail. Large or deep-memory captures should be intentional and saved to
-files with summary statistics only.
+Use `1000` points for DHO800 screen waveform reads. Larger requests still
+produce at most the documented 1000 NORMAL points; use an intentional bounded
+deep-memory capture when more sample detail is required. Save large captures
+to files with summary statistics only.
 
 Use `scope_acquire_memory` when screen waveform data is too coarse and the
 oscilloscope can be stopped. Start with bounded captures such as 10000 points.
