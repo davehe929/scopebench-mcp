@@ -7,6 +7,26 @@ from typing import Literal, TypeAlias
 from scope_mcp import tool_handlers
 
 
+MeasurementName: TypeAlias = Literal[
+    "frequency",
+    "freq",
+    "period",
+    "vpp",
+    "vmax",
+    "max",
+    "vmin",
+    "min",
+    "mean",
+    "average",
+    "rms",
+    "duty",
+    "positive_duty",
+    "negative_duty",
+    "rise_time",
+    "fall_time",
+]
+
+
 TimingMeasurementName: TypeAlias = Literal[
     "rr_delay",
     "rf_delay",
@@ -322,7 +342,7 @@ def create_server():
     def scope_measure(
         channel: int = 1,
         channels: list[int] | None = None,
-        measurements: list[str] | None = None,
+        measurements: list[MeasurementName] | None = None,
         transport: str = "usb",
         resource: str | None = None,
         serial: str | None = None,

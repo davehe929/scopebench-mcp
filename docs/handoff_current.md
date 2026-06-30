@@ -353,14 +353,11 @@ acquisition work are complete on the verified DHO804D.
 
 The next work is v0.3.1 compatibility validation and end-to-end use:
 
-1. Enumerate accepted `scope_measure.measurements` names in the callable schema;
-   a dogfood call using `minimum` instead of `min` exposed the same
-   discoverability problem previously fixed for timing names.
-2. Validate macOS LAN and WebControl before changing those paths from
+1. Validate macOS LAN and WebControl before changing those paths from
    "expected" to "hardware-verified" in public documentation.
-3. Validate one second stdio MCP client, then decide whether client-specific
+2. Validate one second stdio MCP client, then decide whether client-specific
    config examples or installers belong in v0.3.1.
-4. Put possibilities in the local Idea Bank, known costs in Technical Debt,
+3. Put possibilities in the local Idea Bank, known costs in Technical Debt,
    and reusable changed practice in Lessons Learned. Promote only confirmed
    public behavior into the roadmap or compatibility documentation.
 

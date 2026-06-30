@@ -206,6 +206,11 @@ Use `scope_measure` for quick numerical checks:
 - duty cycle
 - rise/fall time when the signal and instrument can measure it reliably
 
+Use only the canonical names exposed by the tool schema: `frequency`, `freq`,
+`period`, `vpp`, `vmax`, `max`, `vmin`, `min`, `mean`, `average`, `rms`,
+`duty`, `positive_duty`, `negative_duty`, `rise_time`, or `fall_time`.
+Do not substitute guessed spellings such as `minimum` or `maximum`.
+
 DHO800 duty-cycle values are ratios: `0.5` means 50%. Do not interpret the raw
 value as an already scaled percentage.
 

@@ -211,6 +211,12 @@ Typical workflow:
 17. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
 18. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
+The callable `scope_measure` schema enumerates its canonical measurement names:
+`frequency`, `freq`, `period`, `vpp`, `vmax`, `max`, `vmin`, `min`, `mean`,
+`average`, `rms`, `duty`, `positive_duty`, `negative_duty`, `rise_time`, and
+`fall_time`. Use these names rather than guessing longer aliases such as
+`minimum` or `maximum`.
+
 For `scope_acquire_screen` and the screen-waveform portion of SINGLE capture,
 `points` is a requested upper bound. DHO800 NORMAL waveform reads support at
 most 1000 points, so the driver bounds the SCPI read window to 1000 without

@@ -335,6 +335,12 @@ Inputs:
 - measurements: optional list. Defaults to `frequency`, `period`, `vpp`, `mean`, `rms`, and `duty`.
 - standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
 
+The MCP array-item schema enumerates the canonical accepted names:
+`frequency`, `freq`, `period`, `vpp`, `vmax`, `max`, `vmin`, `min`, `mean`,
+`average`, `rms`, `duty`, `positive_duty`, `negative_duty`, `rise_time`, and
+`fall_time`. Handler normalization remains defensive, but clients should use
+the enumerated spellings instead of discovering aliases through failed calls.
+
 `channels` takes precedence over `channel`. This remains a sequence of concise
 instrument-side queries and does not claim that values were computed from one
 frozen acquisition. Use synchronized multi-channel SINGLE capture when the

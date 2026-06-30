@@ -363,8 +363,9 @@ workflows before adding another instrument feature.
     on the DHO804D without a front-panel error
   - a stale-process control reproduced the old 2000-point error, confirming
     that MCP must be restarted after server source changes before dogfooding
-  - accepted ordinary measurement names still need callable-schema discovery;
-    `minimum` was rejected where the supported name is `min`
+  - accepted ordinary measurement names are now enumerated in the callable
+    schema; `minimum` remains unsupported while canonical `min` and `vmin` are
+    discoverable before a call
 - Validate macOS over LAN and WebControl before changing those paths from
   expected to hardware-verified.
 - Validate one additional stdio MCP client such as Cursor or Claude Code.
