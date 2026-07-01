@@ -51,6 +51,14 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
   Release notes for bounded deep-memory capture, statistical measurement
   sessions, pulse-width-triggered evidence, and client/platform compatibility.
 
+- `release_notes_v0.3.1.md`
+  Release notes for client dogfooding, read-only USB-to-LAN bootstrap,
+  WebControl event-loop compatibility, and session-scoped automation guidance.
+
+- `release_dry_run_20260702_v0.3.1.md`
+  Final local test, package, formal-MCP hardware, and public-tree dry run for
+  v0.3.1.
+
 - `release_dry_run_20260629_v0.3.0.md`
   Final local package, test, schema, hardware-claim, compatibility, and
   public-tree dry run for v0.3.0.

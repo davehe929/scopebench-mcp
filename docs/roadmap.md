@@ -368,9 +368,14 @@ workflows before adding another instrument feature.
     discoverable before a call
 - Validate macOS over LAN and WebControl before changing those paths from
   expected to hardware-verified.
-- Validate one additional stdio MCP client such as Cursor or Claude Code.
-- Decide from the observed setup friction whether client-specific config
-  examples or a skill-link installer belong in v0.3.1.
+- Validate additional stdio MCP clients without repository context.
+  - status: complete on 2026-06-30 for Qoder, Antigravity, and CodeBuddy using
+    standalone wheel + Skill consumer bundles
+  - all three registered the 23 v0.3.0 tools and completed DHO804D workflows;
+    CodeBuddy exposed the synchronous Playwright/asyncio scheduling defect
+  - observed setup friction justifies client-specific consumer instructions;
+    generate refreshed standalone bundles from the v0.3.1 wheel after hardware
+    validation rather than modifying the already-tested v0.3.0 artifacts
 - Add a read-only `scope_network_status` MCP tool for unattended USB-to-LAN
   bootstrap:
   - open an explicitly targeted USB instrument and verify its identity
@@ -385,6 +390,23 @@ workflows before adding another instrument feature.
   - keep active subnet scanning out of this task; LAN-only deployments should
     use a configured stable host or DHCP reservation until a separately scoped
     discovery design is approved
+  - status: complete on 2026-07-02; formal MCP returned connected manual LAN at
+    `192.168.42.3`, verified raw SCPI port `5555`, and matched the USB/LAN serial
+    without a network write
+- Fix WebControl browser scheduling exposed by CodeBuddy:
+  - run synchronous Playwright capture/input handlers outside the MCP asyncio
+    loop while preserving the tested synchronous backend
+  - add server-boundary regression tests for capture and input
+  - status: read-only formal-MCP capture complete on 2026-07-02 through the
+    installed Edge channel; 50 decoded packets and 10 keyframes produced a
+    `1024 x 600` image without the asyncio-loop error
+  - WebControl input was not sent; its scheduling boundary remains covered by
+    no-hardware MCP tests
+- Adopt session-scoped safety authorization and the low-voltage AUTO-first
+  starting workflow in the canonical Skill.
+  - status: formal MCP workflow complete on 2026-07-02 under one session
+    authorization; CH1/CH2 measured 1 kHz and about 2.964 Vpp, evidence saved,
+    and the baseline state restored without errors
 
 ### v0.4.0 - Digital Bus Decode
 

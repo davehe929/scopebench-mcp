@@ -30,6 +30,7 @@ from scope_mcp.tool_handlers import (
     scope_measure,
     scope_measure_statistics,
     scope_measure_timing,
+    scope_network_status,
     scope_screenshot,
     scope_status,
     scope_webcontrol_status,
@@ -606,6 +607,126 @@ class ToolHandlerTests(unittest.TestCase):
                 ":SYSTem:ERRor?",
             ],
         )
+
+    def test_scope_network_status_reads_and_verifies_lan_identity(self) -> None:
+        transports = []
+        opened_scopes = []
+
+        def factory(target: dict) -> FakeTransport:
+            transports.append(target)
+            if target["transport"] == "usb":
+                scope = FakeTransport(
+                    make_responses(), resource="USB::SN123::INSTR"
+                )
+            else:
+                scope = FakeTransport(
+                    {"*IDN?": "RIGOL TECHNOLOGIES,DHO804D,SN123,00.01.05"},
+                    resource="",
+                )
+            opened_scopes.append(scope)
+            return scope
+
+        result = scope_network_status(
+            serial="SN123",
+            verify_lan=True,
+            transport_factory=factory,
+        )
+
+        self.assertTrue(result["read_only"])
+        self.assertEqual(result["instrument"]["serial"], "SN123")
+        self.assertEqual(result["lan_status"]["ip_address"], "192.168.42.3")
+        self.assertEqual(result["lan_status"]["mode"], "manual")
+        self.assertTrue(result["lan_status"]["connected"])
+        self.assertTrue(result["lan_verification"]["attempted"])
+        self.assertTrue(result["lan_verification"]["reachable"])
+        self.assertTrue(result["lan_verification"]["identity_match"])
+        self.assertEqual(
+            [(target["transport"], target.get("host")) for target in transports],
+            [("usb", None), ("lan", "192.168.42.3")],
+        )
+        self.assertNotIn(":LAN:APPLy", opened_scopes[0].commands)
+        self.assertTrue(
+            all(
+                command == "*IDN?" or command.endswith("?")
+                for command in opened_scopes[0].commands
+            )
+        )
+
+    def test_scope_network_status_can_skip_lan_verification(self) -> None:
+        opened = []
+
+        def factory(target: dict) -> FakeTransport:
+            opened.append(target)
+            return FakeTransport(make_responses())
+
+        result = scope_network_status(
+            serial="SN123",
+            verify_lan=False,
+            transport_factory=factory,
+        )
+
+        self.assertFalse(result["lan_verification"]["attempted"])
+        self.assertIn("disabled", result["lan_verification"]["reason"])
+        self.assertEqual(len(opened), 1)
+
+    def test_scope_network_status_reports_lan_identity_mismatch(self) -> None:
+        def factory(target: dict) -> FakeTransport:
+            if target["transport"] == "usb":
+                return FakeTransport(make_responses())
+            return FakeTransport(
+                {"*IDN?": "RIGOL TECHNOLOGIES,DHO804D,OTHER,00.01.05"}
+            )
+
+        result = scope_network_status(
+            serial="SN123",
+            verify_lan=True,
+            transport_factory=factory,
+        )
+
+        self.assertTrue(result["lan_verification"]["reachable"])
+        self.assertFalse(result["lan_verification"]["identity_match"])
+        self.assertEqual(
+            result["lan_verification"]["instrument"]["serial"], "OTHER"
+        )
+
+    def test_scope_network_status_skips_invalid_lan_address(self) -> None:
+        responses = make_responses() | {
+            ":LAN:STATus?": "DISCONNECTED",
+            ":LAN:IPADdress?": "0.0.0.0",
+        }
+        opened = []
+
+        def factory(target: dict) -> FakeTransport:
+            opened.append(target)
+            return FakeTransport(responses)
+
+        result = scope_network_status(
+            serial="SN123",
+            verify_lan=True,
+            transport_factory=factory,
+        )
+
+        self.assertFalse(result["lan_status"]["connected"])
+        self.assertFalse(result["lan_verification"]["attempted"])
+        self.assertIn("usable", result["lan_verification"]["reason"])
+        self.assertEqual(len(opened), 1)
+
+    def test_scope_network_status_returns_unreachable_lan_evidence(self) -> None:
+        def factory(target: dict) -> FakeTransport:
+            if target["transport"] == "usb":
+                return FakeTransport(make_responses())
+            raise OSError("connection refused")
+
+        result = scope_network_status(
+            serial="SN123",
+            verify_lan=True,
+            transport_factory=factory,
+        )
+
+        self.assertTrue(result["lan_verification"]["attempted"])
+        self.assertFalse(result["lan_verification"]["reachable"])
+        self.assertEqual(result["lan_verification"]["error_type"], "OSError")
+        self.assertIn("connection refused", result["lan_verification"]["error"])
 
     def test_scope_autoscale_requires_confirmation(self) -> None:
         with self.assertRaisesRegex(ValueError, "confirm_physical_setup"):

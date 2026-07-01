@@ -2,6 +2,44 @@
 
 These tests require a real oscilloscope and should be run manually. They are not part of normal CI.
 
+## v0.3.1 Formal MCP Gate
+
+Run this gate from a fresh MCP process with the canonical Skill. Do not use
+direct Python handlers or internal hardware scripts.
+
+1. Before the first hardware call, give the session safety reminder and obtain
+   one authorization covering the connected low-voltage signal, AUTO, read-only
+   USB/LAN status, and read-only WebControl capture. Reconfirm only if that
+   scope changes.
+2. Use USB `scope_list` and `scope_identify` with the expected serial.
+3. Call `scope_network_status(transport="usb", serial="...",
+   verify_lan=True)`. Require `read_only: true`, a connected usable IP,
+   `lan_verification.reachable: true`, and
+   `lan_verification.identity_match: true`. Confirm no LAN write or apply was
+   requested and that the reported LAN serial matches USB.
+4. Save status for all relevant channels plus timebase, trigger, and acquisition
+   state. Call `scope_autoscale(confirm_physical_setup=True, serial="...")` on
+   the authorized low-voltage signal. Confirm the returned settings are
+   plausible, then measure and capture screen evidence. Restore the saved state
+   when the test is complete.
+5. From the fresh v0.3.1 MCP process, call read-only
+   `scope_webcontrol_capture` at the verified IP. It must save a decoded panel
+   PNG without the Playwright Sync API/asyncio-loop error.
+6. Do not test `scope_webcontrol_input` unless the operator separately includes
+   a specific expected UI action in the authorization. The no-hardware
+   server-boundary regression is sufficient for the default v0.3.1 gate.
+
+Stop before step 2 until the operator confirms that the DHO804D is powered,
+connected, and ready.
+
+Result on 2026-07-02: passed through an official MCP SDK client and fresh
+candidate-wheel stdio server. USB-to-LAN status returned `192.168.42.3`, port
+`5555`, and matching USB/LAN serials without writes. AUTO produced valid 1 kHz,
+about 2.964 Vpp CH1/CH2 measurements, saved 1000-point evidence, and restored
+the baseline. Read-only WebControl capture passed with installed Edge at
+`1024 x 600`, 50 decoded packets, and 10 keyframes. No WebControl input was
+sent.
+
 ## USB/VISA DHO804D
 
 Use the rear USB DEVICE port on the oscilloscope. The PC should have a working VISA runtime and USBTMC driver.

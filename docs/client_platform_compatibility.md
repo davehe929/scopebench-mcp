@@ -17,6 +17,7 @@ skill discovery directory.
 | Cursor editor and CLI | stdio MCP | Agent Skills | `.cursor/mcp.json`, `.cursor/skills/` or `.agents/skills/` |
 | Claude Code | stdio MCP | Agent Skills | `.mcp.json`, `.claude/skills/scope-mcp/` |
 | Qoder IDE and CLI | stdio MCP | `SKILL.md` skills | Qoder MCP settings, `.qoder/skills/scope-mcp/` |
+| Antigravity IDE | stdio MCP | Agent Skills | Antigravity MCP settings, `~/.gemini/config/skills/scope-mcp/` |
 | CodeBuddy IDE and CLI | stdio MCP | `SKILL.md` skills | CodeBuddy MCP settings, `.codebuddy/skills/scope-mcp/` |
 
 Plain VS Code is an editor rather than an MCP client. Use an MCP-capable AI
@@ -39,8 +40,10 @@ Official references:
 - [Claude Code Skills](https://code.claude.com/docs/en/skills)
 - [Qoder MCP](https://docs.qoder.com/user-guide/chat/model-context-protocol)
 - [Qoder CLI Skills](https://docs.qoder.com/en/cli/Skills)
-- [CodeBuddy MCP](https://staging-codebuddy.tencent.com/docs/ide/User-guide/MCP)
-- [CodeBuddy Skills](https://staging-codebuddy.tencent.com/docs/ide/Features/Skills)
+- [Antigravity MCP](https://antigravity.google/docs/mcp)
+- [Antigravity Skills](https://antigravity.google/docs/skills?app=antigravity-ide)
+- [CodeBuddy MCP](https://www.codebuddy.ai/docs/ide/User-guide/MCP)
+- [CodeBuddy Skills](https://www.codebuddy.ai/docs/zh/cli/skills)
 
 ## Verified Client Workflow
 
@@ -61,6 +64,18 @@ edits. After changing server or driver code, restart the client's MCP connection
 or open a fresh conversation before hardware validation. A 2026-06-30 control
 run in a stale Codex conversation reproduced an already-fixed SCPI range error;
 two fresh-process repeats then passed without the front-panel error.
+
+Operator-run black-box consumer evaluations also installed the released wheel
+and canonical Skill without repository context in Qoder, Antigravity, and
+CodeBuddy. All three registered 23 v0.3.0 tools and completed DHO804D hardware
+workflows through stdio MCP. CodeBuddy exposed a v0.3.0 scheduling defect in
+the optional browser-rendered WebControl capture: synchronous Playwright ran on
+the MCP asyncio-loop thread. v0.3.1 moves browser capture/input work to a worker
+thread and adds a server-boundary regression test. A fresh candidate-wheel MCP
+server passed read-only DHO804D WebControl capture on 2026-07-02 through the
+installed Edge channel without the former event-loop error. A refreshed
+CodeBuddy consumer retest remains useful but is not required to establish the
+server-side scheduling fix.
 
 ## Platform And Hardware Boundary
 

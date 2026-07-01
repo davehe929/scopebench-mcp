@@ -18,6 +18,33 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 
 ## Validation Log
 
+### 2026-07-02 - v0.3.1 Formal MCP Gate
+
+Validated the `0.3.1` candidate through an official MCP SDK client and a fresh
+candidate-wheel stdio server; no handler, driver, or direct SCPI test path was
+used. The server registered 24 tools.
+
+Read-only `scope_network_status` opened the known USB target, returned connected
+manual LAN configuration at `192.168.42.3/24` with MAC
+`00:19:AF:9E:BE:98`, then identified the same DHO804D serial over raw LAN SCPI
+port `5555`. It sent no LAN configuration write or apply command.
+
+One session authorization covered the safe low-voltage AUTO workflow. AUTO
+produced a plausible 500 mV/div, 200 us/div starting state. CH1 and CH2 each
+measured `1.000 kHz` and about `2.964 Vpp`; a 1000-point CH1 waveform plus
+preview and screen evidence completed. Baseline channel, timebase, trigger,
+acquisition, and active state were restored without errors; CH2 offset differed
+by only 4 uV of device quantization.
+
+The formal MCP WebControl capture no longer raised Playwright's Sync
+API/asyncio-loop error. The project Chromium channel lacked its matching local
+browser revision, so the supported installed Edge channel was used and saved a
+read-only `1024 x 600` panel after 50 decoded packets and 10 keyframes. No
+WebControl input was sent.
+
+The operator reported no front-panel remote-command execution error or other
+instrument error during the consolidated v0.3.1 workflow.
+
 ### 2026-06-30 - Windows Codex Fresh-Process Fix Retest
 
 Validated two dogfood fixes through the installed stdio MCP server and

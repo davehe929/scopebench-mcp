@@ -457,6 +457,28 @@ must disclose that side effect. Configuration writes clear stale status, check
 the SCPI error queue, and use readback rather than assuming requested positions
 were accepted.
 
+### `scope_network_status`
+
+Read the instrument's current LAN configuration without changing it, then
+optionally verify that the returned address identifies the same instrument over
+raw LAN SCPI.
+
+Inputs:
+
+- verify_lan: whether to attempt bounded LAN identity verification, default true
+- standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
+
+The first transport should normally be USB. Query `*IDN?`, then read
+`:LAN:STATus?`, DHCP/Auto-IP/manual mode, IP address, subnet mask, gateway, DNS,
+and MAC. Do not send a LAN write or `:LAN:APPLy`.
+
+When the scope reports a connected, usable IPv4 address and `verify_lan` is
+true, open `<ip>:<port>`, query `*IDN?`, and compare its serial with the first
+transport. Return structured `lan_status` and `lan_verification` objects. A
+disconnected or invalid address, connection failure, or serial mismatch is
+evidence in the response rather than a reason to discard the successful USB
+readback. Do not infer identity from ARP or an open port alone.
+
 ### `scope_configure_lan_static`
 
 Configure static LAN settings on the oscilloscope and explicitly apply them.
@@ -498,14 +520,18 @@ queue, and return readback status.
 Inputs:
 
 - channel
-- confirm_physical_setup: required boolean confirmation. The tool should fail
-  unless this is true.
+- confirm_physical_setup: required boolean assertion that the call is covered
+  by the current session's approved physical setup. The tool should fail unless
+  this is true; the user need not be interrupted again before every authorized
+  call.
 - wait_s: settle time after autoscale, defaulting to a short delay.
 - standard target fields: `transport`, `resource`, `serial`, `host`, `port`, `timeout_ms`
 
 This tool changes oscilloscope settings. It must not be treated as a final
 answer. It is only a way to get an initial display state when the user has
-confirmed that the physical probing and signal are safe for autoscale. The
+confirmed the current session's physical probing and signal are safe for
+autoscale. For ordinary low-voltage bench signals, AUTO is the preferred
+starting point before measurement and evidence capture. The
 response must include readback status so the caller can decide whether to keep,
 adjust, or replace the resulting settings.
 

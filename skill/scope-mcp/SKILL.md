@@ -15,9 +15,22 @@ tools safely, choose conservative oscilloscope settings, and return concise
 evidence instead of dumping large waveform arrays into chat.
 
 The user remains responsible for physical probing, probe ground, isolation,
-voltage limits, and power state. If a measurement involves mains voltage, motor
-drives, battery packs, high current, or non-isolated supplies, stop and ask for
-explicit safety confirmation before suggesting or applying measurement settings.
+voltage limits, and power state.
+
+Before the first hardware access in a new agent conversation or MCP session,
+give one concise safety reminder and confirm the connected channels, probe
+ratios, expected signal range, isolation context, and authorized test scope.
+That confirmation applies to the approved workflow for the rest of the session;
+do not interrupt the user before every MCP call. Reconfirm only after an app,
+conversation, or MCP-session restart, or when the wiring, probe setup, voltage
+or isolation risk, test scope, LAN configuration, or intended remote-panel
+input changes materially. Mains voltage, motor drives, battery packs, high
+current, and non-isolated supplies always require explicit scope-specific human
+confirmation before the first related settings change.
+
+Confirmation booleans on MCP tools remain mandatory. An agent may set them when
+the requested call is inside the user's current session authorization; the
+boolean does not imply that the user must be prompted again for every call.
 
 ## Current Tools
 
@@ -27,6 +40,7 @@ explicit safety confirmation before suggesting or applying measurement settings.
 - `scope_webcontrol_input`: send one explicitly confirmed click, touch tap, or bounded drag and save before/after panel evidence.
 - `scope_identify`: query and parse `*IDN?`.
 - `scope_status`: read common channel, timebase, trigger, acquisition, and waveform status.
+- `scope_network_status`: read the scope's LAN settings without changing them and optionally verify that the returned LAN address has the same `*IDN?` serial as the USB target.
 - `scope_configure_channel`: configure display, coupling, probe ratio, scale, and offset.
 - `scope_configure_timebase`: configure main timebase scale and offset.
 - `scope_configure_trigger`: configure edge trigger source, level, slope, and mode.
@@ -72,6 +86,14 @@ For LAN targets, pass `host` and `port` explicitly. On the verified DHO804D,
 direct static Ethernet uses raw SCPI on port `5555` after LAN settings have
 been applied. Port `5025` refused connections on the tested unit.
 
+When USB and Ethernet are both connected but the LAN address is unknown, call
+`scope_network_status(transport="usb", serial="...", verify_lan=True)`. Trust
+the address as a usable target only when `lan_status.connected`,
+`lan_verification.reachable`, and `lan_verification.identity_match` are all
+true. A failed verification is structured evidence, not permission to guess or
+scan the subnet. LAN-only deployments should use a configured stable address or
+DHCP reservation.
+
 Use `scope_webcontrol_status(host="<scope_ip>")` when the user needs to know
 whether the scope-provided WebControl HTTP page is reachable. Treat
 `reachable` and `webcontrol_detected` as different claims. This W1 tool does
@@ -96,10 +118,10 @@ state through SCPI afterward whenever possible.
 For first-time DHO804D LAN bring-up, prefer the known-good USB/VISA path:
 
 1. Use USB/VISA to identify the instrument and confirm the serial.
-2. Call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended IP, subnet mask, gateway, and optional DNS.
-3. Confirm returned `lan_status` fields, including IP, mask, gateway, MAC, and `CONNECTED` status after the link settles.
-4. Confirm host reachability with ARP/MAC evidence or source-bound ping/TCP probes.
-5. Then use `transport="lan"`, `host="<scope_ip>"`, and `port=5555`.
+2. Call the read-only `scope_network_status(..., verify_lan=True)` over USB.
+3. If the returned LAN address is reachable and its serial matches USB, use `transport="lan"`, the returned host, and port `5555`.
+4. Only when a network change is required, call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended IP, subnet mask, gateway, and optional DNS, then repeat the read-only identity check.
+5. For troubleshooting, confirm host reachability with ARP/MAC evidence or source-bound ping/TCP probes; an open port alone is not instrument identity.
 
 On Windows, unbound socket probes can be false positives when VPN, proxy, or
 tunnel adapters are active. Bind probes to the intended Ethernet source address
@@ -107,15 +129,17 @@ or verify the neighbor table before trusting a LAN result.
 
 ## Default Workflow
 
-1. Ask or confirm what is physically connected: channel, signal name, expected voltage range, expected frequency or event, and any safety-sensitive context.
+1. At the first hardware access in the session, give the safety reminder and confirm what is physically connected: channel, signal name, probe ratio, expected voltage range, expected frequency or event, isolation context, and authorized workflow. Reuse that authorization until the session or risk boundary changes.
 2. Call `scope_list` or `scope_identify` to confirm the target.
-3. Call `scope_status` before changing settings.
-4. Configure conservatively:
+3. If LAN use is desired but its address is unknown, call the read-only `scope_network_status` over USB and require matching USB/LAN identity before switching transports.
+4. Call `scope_status` before changing settings.
+5. For an ordinary safe low-voltage bench signal, prefer `scope_autoscale` as a convenient starting point when it is inside the session authorization, then inspect its returned status. Skip AUTO for high-risk, transient-sensitive, or deliberately preserved setups.
+6. Configure conservatively when AUTO is unsuitable or its readback needs refinement:
    - set probe ratio before channel scale
    - use a safe volts/div estimate
    - choose a timebase that shows a few cycles or the event window
    - set edge trigger source, slope, and level deliberately
-5. Read back status after configuration.
+7. Read back status after configuration.
    - `offset_v` and `offset_s` are absolute positions, not relative moves
    - inspect `position.requested` and `position.readback`; device readback is
      authoritative because the allowed range and quantization depend on the
@@ -127,18 +151,18 @@ or verify the neighbor table before trusting a LAN result.
    - treat returned pulse mode, condition, limits, polarity, source, and level
      as authoritative; do not infer successful configuration from command
      writes alone
-6. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle from one or more channels.
-7. Use `scope_measure_statistics` when drift, extrema, or jitter over multiple acquisitions matter. Start, return, and read later; do not simulate a long synchronous session.
-8. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
-9. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
-10. Use `scope_autoscale` only when the user has confirmed the physical setup is safe for autoscale, and treat the returned readback as a starting point.
-11. Use `scope_control` when acquisition state needs to be explicit before another operation.
-12. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
-13. Use `scope_capture_pulse` when pulse-width configuration and one bounded triggered event must be one operation. Ensure selected multi-channel evidence includes the trigger source, inspect `trigger_configuration`, and explicitly restore or replace the pulse trigger afterward. Add `memory_points` only when screen evidence is too coarse; set explicit point, chunk, duration, and disk limits, and treat partial `complete: false` memory metadata as incomplete evidence.
-14. Use `scope_screenshot` when the user only needs to inspect the current screen.
-15. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
-16. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
-17. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
+8. Use `scope_measure` when the user needs concise values such as frequency, Vpp, mean, RMS, or duty cycle from one or more channels.
+9. Use `scope_measure_statistics` when drift, extrema, or jitter over multiple acquisitions matter. Start, return, and read later; do not simulate a long synchronous session.
+10. Use `scope_measure_timing` for edge-to-edge delay or phase between two different channels.
+11. Use `scope_cursor_measure` when irregular waveform features need explicit A/B markers or when a cursor result should remain visible on the instrument display.
+12. Use `scope_autoscale` when the current session authorization covers the physical setup and AUTO is appropriate, and treat the returned readback as a starting point.
+13. Use `scope_control` when acquisition state needs to be explicit before another operation.
+14. Use `scope_capture_single` when one triggered event and its evidence are needed. Pass `channels=[1, 2, ...]` when multiple displayed channels must come from the same event; choose a bounded timeout and decide explicitly whether acquisition should resume.
+15. Use `scope_capture_pulse` when pulse-width configuration and one bounded triggered event must be one operation. Ensure selected multi-channel evidence includes the trigger source, inspect `trigger_configuration`, and explicitly restore or replace the pulse trigger afterward. Add `memory_points` only when screen evidence is too coarse; set explicit point, chunk, duration, and disk limits, and treat partial `complete: false` memory metadata as incomplete evidence.
+16. Use `scope_screenshot` when the user only needs to inspect the current screen.
+17. Use `scope_acquire_screen` when waveform data and summary statistics are needed.
+18. Use `scope_acquire_memory` only when stopped-memory detail is needed; confirm that stopping acquisition is acceptable before passing `stop_before_capture=True`.
+19. Return file paths and concise summaries. Do not paste large waveform arrays into chat.
 
 ## Capture Strategy
 
@@ -278,12 +302,12 @@ When reporting results, include the fields that matter for the user's question:
 ## Do Not
 
 - Do not claim physical electrical safety has been verified.
-- Do not silently change settings for high-voltage or non-isolated measurements.
+- Do not silently change settings outside the session's authorized setup and risk boundary.
 - Do not use autoscale as a final answer; if an autoscale tool exists later, treat it as a starting point and read back the resulting settings.
 - Do not read millions of samples directly into the response.
 - Do not mark LAN support as verified from socket-connect results alone; confirm ARP/MAC reachability and real SCPI responses.
 - Do not change oscilloscope LAN settings without explicit human confirmation.
 - Do not claim WebControl input is available from a successful read-only HTTP probe.
 - Do not treat WebControl capture as permission to click, touch, drag, or change settings.
-- Do not send WebControl input without explicit human confirmation and a stated expected effect.
+- Do not send WebControl input unless the current session authorization covers the intended action and a stated expected effect.
 - Do not use remembered coordinates without checking the current panel image and dimensions.

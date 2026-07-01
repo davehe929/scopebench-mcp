@@ -79,6 +79,12 @@ pip install -e ".[mcp,webcontrol]"
 playwright install chromium
 ```
 
+Playwright-managed browser revisions are version-specific. Run the install
+command from the same Python environment that launches `scope-mcp`; a Chromium
+download made by another virtual environment may not match. Alternatively use
+an installed supported browser by passing `browser_channel="msedge"` or
+`browser_channel="chrome"`.
+
 Windows users may instead use an installed Microsoft Edge browser by passing
 `browser_channel="msedge"`.
 
@@ -146,6 +152,7 @@ The initial MCP tools are:
 - `scope_webcontrol_input`
 - `scope_identify`
 - `scope_status`
+- `scope_network_status`
 - `scope_configure_channel`
 - `scope_configure_timebase`
 - `scope_configure_trigger`
@@ -194,22 +201,24 @@ Typical workflow:
 
 1. `scope_list`
 2. `scope_identify(serial="...")`
-3. `scope_status(channel=1, serial="...")`
-4. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", offset_v=-0.2, serial="...")`
-5. `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0.002, serial="...")`
-6. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
-7. `scope_configure_pulse_trigger(condition="greater_than", source_channel=1, polarity="positive", width_s=3e-6, level_v=0.14, serial="...")` when an abnormal pulse width is the event of interest. Use `lower_width_s` and `upper_width_s` only with `condition="between"`.
-8. `scope_measure(channels=[1, 2], measurements=["frequency", "vpp", "rms"], serial="...")` for concise independent values from multiple channels; keep `channel=1` for the original single-channel response.
-9. `scope_measure_statistics(action="start", channel=1, measurement="vpp", sample_count=1000, serial="...")`, followed later by `action="read"`, for a bounded instrument-side min/max/average/stddev/count snapshot. Use `reset` and `stop` explicitly.
-10. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
-11. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
-12. `scope_autoscale(confirm_physical_setup=True, serial="...")` only after the human confirms the physical setup is safe for autoscale; use the returned readback as a starting point.
-13. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
-14. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one event from the currently configured trigger must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
-15. `scope_capture_pulse(condition="greater_than", source_channel=1, width_s=3e-6, level_v=0.14, points=1000, trigger_timeout_s=10, serial="...")` to configure pulse-width trigger and arm the same bounded SINGLE state machine in one connection. Add explicit `memory_points`, `memory_max_points`, and chunk/duration/disk limits only when the same stopped event needs deeper RAW evidence. The pulse trigger remains configured afterward.
-16. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
-17. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
-18. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
+3. `scope_network_status(serial="...", verify_lan=True)` when Ethernet is connected but its address is unknown; switch to LAN only when the returned identity matches.
+4. `scope_status(channel=1, serial="...")`
+5. For a safe low-voltage bench signal covered by the current session authorization, `scope_autoscale(confirm_physical_setup=True, serial="...")`, then inspect its returned status. Otherwise configure deliberately with the next three tools.
+6. `scope_configure_channel(channel=1, probe_ratio=10, scale_v_per_div=0.1, coupling="DC", offset_v=-0.2, serial="...")`
+7. `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0.002, serial="...")`
+8. `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="...")`
+9. `scope_configure_pulse_trigger(condition="greater_than", source_channel=1, polarity="positive", width_s=3e-6, level_v=0.14, serial="...")` when an abnormal pulse width is the event of interest. Use `lower_width_s` and `upper_width_s` only with `condition="between"`.
+10. `scope_measure(channels=[1, 2], measurements=["frequency", "vpp", "rms"], serial="...")` for concise independent values from multiple channels; keep `channel=1` for the original single-channel response.
+11. `scope_measure_statistics(action="start", channel=1, measurement="vpp", sample_count=1000, serial="...")`, followed later by `action="read"`, for a bounded instrument-side min/max/average/stddev/count snapshot. Use `reset` and `stop` explicitly.
+12. `scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=["rr_delay", "rr_phase"], serial="...")` for instrument-side edge delay and phase.
+13. `scope_cursor_measure(mode="manual", axis="time", source_channel=1, cursor_a=-0.0005, cursor_b=0.0005, settle_s=0.5, serial="...")` for explicit cursor positions and structured deltas after the display calculation settles.
+14. `scope_autoscale(confirm_physical_setup=True, serial="...")` may also be used later to reset the display starting point when the current session authorization covers it.
+15. `scope_control(action="run" | "stop" | "single", wait_s=0.5, serial="...")` when acquisition state needs to be explicit.
+16. `scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, run_after_capture=True, serial="...")` when one event from the currently configured trigger must be captured with bounded waiting and evidence. Pass `channels=[1, 2]` instead when multiple displayed channels must come from that same frozen event.
+17. `scope_capture_pulse(condition="greater_than", source_channel=1, width_s=3e-6, level_v=0.14, points=1000, trigger_timeout_s=10, serial="...")` to configure pulse-width trigger and arm the same bounded SINGLE state machine in one connection. Add explicit `memory_points`, `memory_max_points`, and chunk/duration/disk limits only when the same stopped event needs deeper RAW evidence. The pulse trigger remains configured afterward.
+18. `scope_screenshot(serial="...", screenshot_method="display_png")` for a quick visual check.
+19. `scope_acquire_screen(channel=1, points=1000, serial="...", screenshot_method="display_png")` for waveform evidence.
+20. `scope_acquire_memory(channel=1, points=250000, chunk_points=100000, max_points=250000, stop_before_capture=True, serial="...")` only when stopped memory detail is needed and stopping acquisition is acceptable.
 
 The callable `scope_measure` schema enumerates its canonical measurement names:
 `frequency`, `freq`, `period`, `vpp`, `vmax`, `max`, `vmin`, `min`, `mean`,
@@ -272,10 +281,10 @@ connections on the tested instrument.
 The recommended DHO804D bring-up path is:
 
 1. Use USB/VISA as the known-good control channel.
-2. Call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended static IP, mask, gateway, and optional DNS.
-3. Confirm the returned `lan_status` shows the expected IP settings and, once the link settles, `status: CONNECTED`.
-4. From the PC, validate the intended interface with bound ping or ARP/neighbor checks.
-5. Use `transport="lan", host="<scope_ip>", port=5555` for MCP calls.
+2. Call `scope_network_status(serial="...", verify_lan=True)` to read the existing IP, mask, gateway, mode, and MAC without changing settings.
+3. If its LAN verification is reachable and the serial matches, use the returned `host` with `transport="lan"` and port `5555`.
+4. Only when a network change is actually required, call `scope_configure_lan_static(..., confirm_network_change=True)` with the intended static IP, mask, gateway, and optional DNS, then repeat the read-only status/identity check.
+5. For troubleshooting, validate the intended host interface with bound ping or ARP/neighbor evidence; do not treat an open port alone as instrument identity.
 
 After LAN reachability is established, optionally call:
 
@@ -330,7 +339,7 @@ The first public version should make these operations easy for an AI agent:
 
 ## Safety Position
 
-The AI can control the oscilloscope and analyze data, but the user remains responsible for physical probing, grounding, voltage range, isolation, and powering hardware. The default workflow should use conservative settings and ask for confirmation before high-voltage or non-isolated measurements.
+The AI can control the oscilloscope and analyze data, but the user remains responsible for physical probing, grounding, voltage range, isolation, and powering hardware. At the first hardware access in each agent/MCP session, the workflow should give one concise safety reminder and confirm the physical setup and authorized test scope. That authorization remains valid for the approved workflow; prompt again only after a session restart or a material change in wiring, probes, voltage/isolation risk, network configuration, or intended remote-panel action. High-voltage and non-isolated work always requires explicit scope-specific confirmation.
 
 ## Status
 

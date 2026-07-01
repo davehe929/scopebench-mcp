@@ -6,22 +6,23 @@ This file records the current state of the `scope-mcp` implementation so future 
 
 - Working branch: `codex/chunked-deep-capture`
 - Public release strategy: private development first, then publish clean version snapshots under Apache-2.0.
-- Package version: `0.3.0`.
+- Package version: `0.3.1` (local candidate; formal hardware gate passed).
 - Stable release commit: `eeb884f release: prepare v0.3.0`.
 - Local annotated release tag: `scope-mcp-v0.3.0`.
 
 ## Resume Entry
 
 v0.3.0 is complete. The active milestone is v0.3.1 compatibility validation
-and end-to-end dogfooding, not a new instrument feature.
+and end-to-end dogfooding, not a new instrument feature. The DHO804D formal MCP
+gate passed on 2026-07-02; final review, commit, release dry run, and tag remain.
 
 The first Windows Codex app workflow completed on 2026-06-30 using only the
 installed stdio MCP server and canonical skill. It exercised DHO804D USB
 discovery, identity/status, temporary CH1/CH2 configuration, multi-channel
 measurements, synchronized SINGLE evidence, RUN restoration, and final state
-verification without an internal hardware script. The scope is currently
-powered off; ask for fresh operator confirmation before any follow-up hardware
-test.
+verification without an internal hardware script. Do not assume the current
+scope power/connection state; ask for fresh operator confirmation before any
+follow-up hardware test.
 
 The first Windows workflow follow-ups are implemented: accepted timing names
 are enumerated in the callable MCP schema, screen responses distinguish
@@ -44,20 +45,37 @@ source edit and reproduced the old 2000-point front-panel error. Stdio MCP
 servers do not hot-reload imported Python; restart the client MCP connection or
 open a fresh conversation before treating post-edit hardware results as valid.
 
-After the Windows Codex path, validate macOS over LAN and WebControl, then one
-additional stdio MCP client such as Cursor or Claude Code. Direct scope USB on
-macOS/Linux is not implemented. The current verified/expected boundary and
-client-specific skill locations are in
-`docs/client_platform_compatibility.md`.
+After the Windows Codex path, standalone v0.3.0 wheel + Skill bundles were
+consumer-tested without repository context in Qoder, Antigravity, and
+CodeBuddy. All three registered the 23 release tools and completed DHO804D
+workflows. CodeBuddy exposed a synchronous Playwright/asyncio scheduling
+failure. Direct scope USB on macOS/Linux is not implemented, and macOS LAN plus
+WebControl remains unverified. The current boundary and client-specific skill
+locations are in `docs/client_platform_compatibility.md`.
 
-v0.3.1 now also includes read-only USB-to-LAN bootstrap. The driver already
-has `read_lan_status()` queries for LAN state, DHCP/manual mode, IP, subnet,
-gateway, DNS, and MAC, but the MCP surface exposes them only after
-`scope_configure_lan_static` changes the network. Add a read-only
-`scope_network_status` tool, then use its returned IP for a bounded LAN
-`*IDN?` check whose serial must match the USB identity. This should remove the
-need for an operator to read the front-panel IP when USB and Ethernet are both
-connected. Active subnet scanning remains outside this task.
+The v0.3.1 local implementation registers 24 tools. Read-only
+`scope_network_status` returns normalized LAN state, DHCP/manual mode, IP,
+subnet, gateway, DNS, and MAC, then optionally checks that the returned raw-SCPI
+address has the same serial as the source instrument. Structured results
+preserve the USB evidence when LAN is disconnected, invalid, unreachable, or a
+serial mismatch. Active subnet scanning remains outside this task.
+
+The WebControl MCP wrappers now run synchronous Playwright capture/input
+handlers on a worker thread, avoiding the Sync API/asyncio-loop failure reported
+by CodeBuddy. The canonical Skill uses one session-scoped safety authorization
+and recommends AUTO as the initial display setup for approved ordinary
+low-voltage bench signals. The candidate passes 160 no-hardware tests and the
+formal DHO804D gate: USB-to-LAN bootstrap matched identity at `192.168.42.3`,
+AUTO produced valid 1 kHz evidence and restored the baseline, and read-only
+WebControl capture succeeded through installed Edge without the event-loop
+error. No WebControl input was sent.
+
+The final rebuilt wheel is
+`.private/builds/v0.3.1-final-20260702/scope_mcp-0.3.1-py3-none-any.whl`
+with SHA256
+`E3DB45EADDA126DE9193CFEDD2CF097FFC80E97EF687CB39BCA7DB2653B88C3E`.
+Its runtime Python digest matches the hardware-tested candidate exactly. See
+`docs/release_dry_run_20260702_v0.3.1.md` for the release gate.
 
 Do not touch real hardware until the user explicitly confirms that the scope
 is powered and connected. Preserve the existing task loop and show change/test
@@ -82,6 +100,7 @@ summaries before every commit.
   - `scope_webcontrol_input`
   - `scope_identify`
   - `scope_status`
+  - `scope_network_status`
   - `scope_configure_channel`
   - `scope_configure_timebase`
   - `scope_configure_trigger`

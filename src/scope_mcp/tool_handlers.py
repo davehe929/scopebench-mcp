@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import time
 import uuid
@@ -1001,6 +1002,163 @@ def scope_configure_lan_static(
         "lan_status": lan_status,
         "note": "Static LAN settings were written and :LAN:APPLy was sent. Verify reachability from the host with ARP/ping and the expected SCPI port.",
     }
+
+
+def scope_network_status(
+    *,
+    verify_lan: bool = True,
+    transport: str = "usb",
+    resource: str | None = None,
+    serial: str | None = None,
+    host: str | None = None,
+    port: int = 5555,
+    timeout_ms: int = 5000,
+    transport_factory: TransportFactory | None = None,
+    resource_lister: ResourceLister | None = None,
+) -> dict:
+    """Read LAN settings without changing them and optionally verify LAN identity."""
+
+    if not isinstance(verify_lan, bool):
+        raise ValueError("verify_lan must be a boolean.")
+    target = _target_dict(
+        transport=transport,
+        resource=resource,
+        serial=serial,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    with open_transport(target, transport_factory, resource_lister) as scope:
+        instrument = parse_idn(identify(scope))
+        _validate_serial(serial, instrument)
+        lan_status = _normalize_lan_status(read_lan_status(scope))
+        resolved_resource = getattr(scope, "resource", resource) or ""
+
+    verification = _verify_lan_status(
+        lan_status,
+        instrument=instrument,
+        port=port,
+        timeout_ms=timeout_ms,
+        verify_lan=verify_lan,
+        transport_factory=transport_factory,
+    )
+    return {
+        "transport": transport,
+        "resource": resolved_resource,
+        "instrument": instrument,
+        "lan_status": lan_status,
+        "lan_verification": verification,
+        "read_only": True,
+        "note": (
+            "LAN settings were queried without writing configuration or sending "
+            ":LAN:APPLy. LAN identity is authoritative only when reachable and "
+            "identity_match are both true."
+        ),
+    }
+
+
+def _normalize_lan_status(raw: dict[str, str]) -> dict:
+    values = {key: value.strip().strip('"') for key, value in raw.items()}
+    dhcp = _parse_scpi_switch(values.get("dhcp", ""))
+    auto_ip = _parse_scpi_switch(values.get("auto_ip", ""))
+    manual = _parse_scpi_switch(values.get("manual", ""))
+    if manual is True:
+        mode = "manual"
+    elif dhcp is True:
+        mode = "dhcp"
+    elif auto_ip is True:
+        mode = "auto_ip"
+    else:
+        mode = "unknown"
+    status = values.get("status", "")
+    return {
+        "status": status,
+        "connected": status.upper() == "CONNECTED",
+        "mode": mode,
+        "dhcp": dhcp,
+        "auto_ip": auto_ip,
+        "manual": manual,
+        "ip_address": values.get("ip_address", ""),
+        "subnet_mask": values.get("subnet_mask", ""),
+        "gateway": values.get("gateway", ""),
+        "dns": values.get("dns", ""),
+        "mac": values.get("mac", ""),
+        "raw": dict(raw),
+    }
+
+
+def _parse_scpi_switch(value: str) -> bool | None:
+    normalized = value.strip().upper()
+    if normalized in {"1", "ON", "TRUE"}:
+        return True
+    if normalized in {"0", "OFF", "FALSE"}:
+        return False
+    return None
+
+
+def _verify_lan_status(
+    lan_status: dict,
+    *,
+    instrument: dict[str, str],
+    port: int,
+    timeout_ms: int,
+    verify_lan: bool,
+    transport_factory: TransportFactory | None,
+) -> dict:
+    host = lan_status.get("ip_address", "")
+    result = {
+        "attempted": False,
+        "host": host,
+        "port": port,
+        "reachable": False,
+        "identity_match": None,
+    }
+    if not verify_lan:
+        result["reason"] = "LAN identity verification was disabled by the caller."
+        return result
+    if not lan_status.get("connected") or not _is_usable_lan_address(host):
+        result["reason"] = (
+            "The instrument did not report a connected, usable LAN IPv4 address."
+        )
+        return result
+
+    result["attempted"] = True
+    lan_target = _target_dict(
+        transport="lan",
+        resource=None,
+        serial=None,
+        host=host,
+        port=port,
+        timeout_ms=timeout_ms,
+    )
+    try:
+        with open_transport(lan_target, transport_factory) as scope:
+            lan_instrument = parse_idn(identify(scope))
+    except Exception as exc:
+        result["error_type"] = type(exc).__name__
+        result["error"] = str(exc)
+        return result
+
+    result["reachable"] = True
+    result["instrument"] = lan_instrument
+    result["identity_match"] = bool(
+        instrument.get("serial")
+        and lan_instrument.get("serial") == instrument.get("serial")
+    )
+    return result
+
+
+def _is_usable_lan_address(value: str) -> bool:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return bool(
+        address.version == 4
+        and not address.is_unspecified
+        and not address.is_multicast
+        and not address.is_loopback
+    )
 
 
 def scope_autoscale(

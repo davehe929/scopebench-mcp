@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Literal, TypeAlias
 
 from scope_mcp import tool_handlers
@@ -85,7 +86,7 @@ def create_server():
         )
 
     @mcp.tool()
-    def scope_webcontrol_capture(
+    async def scope_webcontrol_capture(
         host: str,
         web_port: int = 80,
         timeout_ms: int = 15_000,
@@ -96,7 +97,8 @@ def create_server():
     ) -> dict:
         """Capture the scope WebControl canvas without sending input."""
 
-        return tool_handlers.scope_webcontrol_capture(
+        return await asyncio.to_thread(
+            tool_handlers.scope_webcontrol_capture,
             host=host,
             web_port=web_port,
             timeout_ms=timeout_ms,
@@ -107,7 +109,7 @@ def create_server():
         )
 
     @mcp.tool()
-    def scope_webcontrol_input(
+    async def scope_webcontrol_input(
         host: str,
         action: str,
         x: float,
@@ -126,7 +128,8 @@ def create_server():
     ) -> dict:
         """Send one confirmed WebControl pointer action with visual evidence."""
 
-        return tool_handlers.scope_webcontrol_input(
+        return await asyncio.to_thread(
+            tool_handlers.scope_webcontrol_input,
             host=host,
             action=action,
             x=x,
@@ -178,6 +181,28 @@ def create_server():
 
         return tool_handlers.scope_status(
             channel=channel,
+            transport=transport,
+            resource=resource,
+            serial=serial,
+            host=host,
+            port=port,
+            timeout_ms=timeout_ms,
+        )
+
+    @mcp.tool()
+    def scope_network_status(
+        verify_lan: bool = True,
+        transport: str = "usb",
+        resource: str | None = None,
+        serial: str | None = None,
+        host: str | None = None,
+        port: int = 5555,
+        timeout_ms: int = 5000,
+    ) -> dict:
+        """Read LAN settings and optionally verify the same instrument over LAN."""
+
+        return tool_handlers.scope_network_status(
+            verify_lan=verify_lan,
             transport=transport,
             resource=resource,
             serial=serial,
