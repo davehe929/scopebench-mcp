@@ -371,6 +371,20 @@ workflows before adding another instrument feature.
 - Validate one additional stdio MCP client such as Cursor or Claude Code.
 - Decide from the observed setup friction whether client-specific config
   examples or a skill-link installer belong in v0.3.1.
+- Add a read-only `scope_network_status` MCP tool for unattended USB-to-LAN
+  bootstrap:
+  - open an explicitly targeted USB instrument and verify its identity
+  - return LAN connection mode/status, IP address, subnet mask, gateway, DNS,
+    and MAC without writing settings or sending `:LAN:APPLy`
+  - use the returned address to attempt bounded LAN SCPI identity and verify
+    that the LAN serial matches the USB instrument
+  - report disconnected, invalid, or unreachable addresses as structured
+    evidence rather than asking the operator to read the front panel
+  - cover fake/no-hardware behavior and validate the complete formal-MCP
+    bootstrap on the DHO804D
+  - keep active subnet scanning out of this task; LAN-only deployments should
+    use a configured stable host or DHCP reservation until a separately scoped
+    discovery design is approved
 
 ### v0.4.0 - Digital Bus Decode
 

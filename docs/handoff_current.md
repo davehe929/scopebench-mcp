@@ -50,6 +50,15 @@ macOS/Linux is not implemented. The current verified/expected boundary and
 client-specific skill locations are in
 `docs/client_platform_compatibility.md`.
 
+v0.3.1 now also includes read-only USB-to-LAN bootstrap. The driver already
+has `read_lan_status()` queries for LAN state, DHCP/manual mode, IP, subnet,
+gateway, DNS, and MAC, but the MCP surface exposes them only after
+`scope_configure_lan_static` changes the network. Add a read-only
+`scope_network_status` tool, then use its returned IP for a bounded LAN
+`*IDN?` check whose serial must match the USB identity. This should remove the
+need for an operator to read the front-panel IP when USB and Ethernet are both
+connected. Active subnet scanning remains outside this task.
+
 Do not touch real hardware until the user explicitly confirms that the scope
 is powered and connected. Preserve the existing task loop and show change/test
 summaries before every commit.
