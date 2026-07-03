@@ -1,8 +1,8 @@
 # v0.3.1 Release Audit - 2026-07-04
 
-Status: renamed package audit, final exact-name availability recheck, and
-new-name consumer retests passed; final public release is still blocked on tag
-and publication decisions.
+Status: renamed package audit, final exact-name availability recheck, tag
+selection, and new-name consumer retests passed; final public release is
+blocked only on repository/package publication.
 
 ## Public Identity
 
@@ -185,18 +185,18 @@ under `.private/releases/scopebench-mcp-v0.3.1/`:
   `viOpenDefaultRM()` raised an access violation before any meaningful
   instrument workflow could run.
 
-## Remaining Release Blockers
+## Remaining Release Work
 
-1. Decide the final tag strategy. A clean public repository should use
-   `v0.3.1`; if keeping project-prefixed private tags, use
-   `scopebench-mcp-v0.3.1`. Do not use the old `scope-mcp-v0.3.1` tag for the
-   public release.
-2. If publication is delayed, recheck PyPI, TestPyPI, and GitHub exact-name
+Tag decision complete: public tag `v0.3.1` points to commit `865eb5f`.
+
+1. Push the public repository branch and tag.
+2. Publish or upload the package artifacts from the release bundle.
+3. If publication is delayed, recheck PyPI, TestPyPI, and GitHub exact-name
    availability for `scopebench-mcp` again immediately before registration or
    upload.
 
 ## Current Conclusion
 
 The renamed package artifacts, no-hardware release checks, and new-name
-consumer retests pass. The remaining release work is the tag decision and
-publication packaging.
+consumer retests pass. The remaining release work is publication packaging and
+upload only.
