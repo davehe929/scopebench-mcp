@@ -1,4 +1,4 @@
-# Documentation Index
+﻿# Documentation Index
 
 This directory keeps the public project notes for `scopebench-mcp`: goals, roadmap, hardware notes, tool design, capture evidence shape, and skill guidance.
 
@@ -33,35 +33,12 @@ This directory keeps the public project notes for `scopebench-mcp`: goals, roadm
 - `open_source_release_strategy.md`
   Private-development/public-release strategy, GitHub platform choice, Apache-2.0 license decision, and clean public history policy.
 
-- `release_dry_run_20260626.md`
-  Local pre-release dry-run record for the USB/VISA MVP checkpoint.
-
-- `release_dry_run_20260627.md`
-  Local pre-release dry-run record for the verified USB+LAN MVP checkpoint.
-
-- `release_notes_v0.2.0.md`
-  Release notes for multi-channel observation, synchronized evidence, Router
-  LAN validation, and optional WebControl.
-
-- `release_dry_run_20260628_v0.2.0.md`
-  Final local package, test, hardware-claim, and public-tree dry run for
-  v0.2.0.
-
-- `release_notes_v0.3.0.md`
-  Release notes for bounded deep-memory capture, statistical measurement
-  sessions, pulse-width-triggered evidence, and client/platform compatibility.
-
 - `release_notes_v0.3.1.md`
-  Release notes for client dogfooding, read-only USB-to-LAN bootstrap,
-  WebControl event-loop compatibility, and session-scoped automation guidance.
+  Release notes for the first curated public release.
 
-- `release_dry_run_20260702_v0.3.1.md`
-  Final local test, package, formal-MCP hardware, and public-tree dry run for
-  v0.3.1.
-
-- `release_dry_run_20260629_v0.3.0.md`
-  Final local package, test, schema, hardware-claim, compatibility, and
-  public-tree dry run for v0.3.0.
+- `release_dry_run_20260704_v0.3.1.md`
+  Final package, formal-MCP hardware, client-compatibility, and public-tree
+  release audit for v0.3.1.
 
 ## Examples
 
