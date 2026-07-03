@@ -4,6 +4,12 @@ MCP server + skill for AI-controlled oscilloscopes.
 
 `scopebench-mcp` is a focused framework that lets AI agents connect to an oscilloscope, configure it, acquire waveform data, save visual captures, and return structured evidence through MCP tools. The first target is the RIGOL DHO800 series, starting from the DHO804D we have already tested.
 
+中文简介：`scopebench-mcp` 是一个让 AI agent 安全、稳定地使用示波器的 MCP server + Agent Skill 项目。它负责连接示波器、配置通道/时基/触发、采集波形和屏幕证据，并把结果以结构化 JSON 和文件路径返回给 AI。第一版聚焦 RIGOL DHO800 系列，已用 DHO804D 做过验证。
+
+Language: English first, with Chinese notes for users and project context. See `docs/project_brief_zh.md` for the Chinese project brief.
+
+语言说明：README 以英文为主，同时保留中文摘要和中文文档入口；完整中文项目总纲见 `docs/project_brief_zh.md`。
+
 ## Current Focus
 
 - Vendor: RIGOL
@@ -57,6 +63,14 @@ validation has not yet been completed. See
 boundaries.
 
 ## Quickstart
+
+中文快速说明：
+
+- 安装包名是 `scopebench-mcp`，不要安装 PyPI 上无关的 `scope-mcp`。
+- Python import 包名是 `scopebench_mcp`。
+- CLI 命令是 `scopebench-mcp`。
+- Skill 名称和 MCP server 名称也是 `scopebench-mcp`。
+- 使用硬件前，用户仍然负责探头接地、电压范围、隔离和上电安全确认；AI 只负责仪器控制、数据读取和分析。
 
 ### Install
 

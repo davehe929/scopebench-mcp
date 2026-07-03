@@ -59,17 +59,17 @@ Using the clean audit environment with `PYTHONPATH=src`:
 ## Package Verification
 
 Fresh artifacts were rebuilt after the final exact-name availability recheck
-under:
+and bilingual README update under:
 
 ```text
-.private/audit/scopebench_final_dist_20260704_after_recheck/
+.private/audit/scopebench_final_dist_20260704_bilingual_readme/
 ```
 
 Artifacts:
 
 ```text
 scopebench_mcp-0.3.1-py3-none-any.whl
-SHA256 9C9E9F8B9D49207FBCD24F80AC2C87436C20EA1FA3D8DC79782BE36C845D1EB9
+SHA256 535C264906357349134E6968BC3AB5C597919ED94237493C30B1B30DC6719422
 ```
 
 `twine check` passed for both the wheel and sdist. The sdist hash should be
