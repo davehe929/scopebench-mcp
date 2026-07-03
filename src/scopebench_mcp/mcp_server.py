@@ -1,11 +1,11 @@
-"""MCP server entrypoint for scope-mcp."""
+"""MCP server entrypoint for scopebench-mcp."""
 
 from __future__ import annotations
 
 import asyncio
 from typing import Literal, TypeAlias
 
-from scope_mcp import tool_handlers
+from scopebench_mcp import tool_handlers
 
 
 MeasurementName: TypeAlias = Literal[
@@ -49,7 +49,7 @@ def create_server():
             "Install this package with the MCP extra, for example: pip install 'mcp[cli]>=1.27,<2'."
         ) from exc
 
-    mcp = FastMCP("scope-mcp")
+    mcp = FastMCP("scopebench-mcp")
 
     @mcp.tool()
     def scope_list(

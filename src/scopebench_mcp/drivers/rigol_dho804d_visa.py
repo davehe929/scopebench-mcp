@@ -14,16 +14,16 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scope_mcp.capture import write_waveform_csv
-from scope_mcp.drivers.rigol_dho import (
+from scopebench_mcp.capture import write_waveform_csv
+from scopebench_mcp.drivers.rigol_dho import (
     RigolDhoError,
     identify,
     read_screen_waveform,
     read_status,
     setup_basic,
 )
-from scope_mcp.models import Waveform
-from scope_mcp.transports.visa import VisaError, VisaTransport, select_usb_resource
+from scopebench_mcp.models import Waveform
+from scopebench_mcp.transports.visa import VisaError, VisaTransport, select_usb_resource
 
 
 VisaInstrument = VisaTransport

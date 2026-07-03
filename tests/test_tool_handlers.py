@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fakes import FakeTransport
-from scope_mcp.tool_handlers import (
+from scopebench_mcp.tool_handlers import (
     parse_idn,
     scope_acquire_memory,
     scope_acquire_screen,
@@ -70,7 +70,7 @@ def make_responses() -> dict[str, str]:
         ":LAN:SMASk?": "255.255.255.0",
         ":LAN:GATeway?": "192.168.42.2",
         ":LAN:DNS?": "0.0.0.0",
-        ":LAN:MAC?": "00:19:af:9e:be:98",
+        ":LAN:MAC?": "02:00:00:00:00:01",
         ":WAVeform:PREamble?": "0,0,4,0,0.001,0,0,0.1,0,0",
         ":MEASure:ITEM? FREQuency,CHANnel1": "1.000000E+03",
         ":MEASure:ITEM? PERiod,CHANnel1": "1.000000E-03",
@@ -166,12 +166,12 @@ class ToolHandlerTests(unittest.TestCase):
     def test_scope_list_usb_returns_parsed_resource_metadata(self) -> None:
         result = scope_list(
             resource_lister=lambda: [
-                "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
+                "USB0::0x1AB1::0x044D::DHO8TEST000001::INSTR",
                 "USB0::0x1234::0x5678::OTHER::INSTR",
             ]
         )
         self.assertEqual(result["transport"], "usb")
-        self.assertEqual(result["resources"][0]["serial"], "DHO8N282100201")
+        self.assertEqual(result["resources"][0]["serial"], "DHO8TEST000001")
         self.assertEqual(result["resources"][0]["vendor_id"], "0x1AB1")
         self.assertTrue(result["resources"][0]["is_rigol_dho_candidate"])
         self.assertFalse(result["resources"][1]["is_rigol_dho_candidate"])

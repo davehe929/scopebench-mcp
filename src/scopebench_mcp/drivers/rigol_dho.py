@@ -8,8 +8,8 @@ import statistics
 import time
 from typing import Callable
 
-from scope_mcp.models import SingleTriggerWaitResult, Waveform
-from scope_mcp.transports.base import BaseTransport
+from scopebench_mcp.models import SingleTriggerWaitResult, Waveform
+from scopebench_mcp.transports.base import BaseTransport
 
 
 class RigolDhoError(RuntimeError):

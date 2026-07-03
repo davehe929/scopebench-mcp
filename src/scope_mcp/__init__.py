@@ -1,2 +1,0 @@
-﻿"""scope-mcp package seed."""
-

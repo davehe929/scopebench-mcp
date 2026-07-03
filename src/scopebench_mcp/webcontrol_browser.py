@@ -207,7 +207,7 @@ def _open_panel(
     except ImportError as exc:
         raise RuntimeError(
             "WebControl browser automation requires the optional Playwright "
-            "dependency. Install scope-mcp[webcontrol], then run "
+            "dependency. Install scopebench-mcp[webcontrol], then run "
             "'playwright install chromium'."
         ) from exc
 

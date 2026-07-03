@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
-from scope_mcp.models import CaptureFiles, CaptureReport, Waveform
+from scopebench_mcp.models import CaptureFiles, CaptureReport, Waveform
 
 
 _CHUNKED_CAPTURE_OVERHEAD_BYTES = 1_048_576

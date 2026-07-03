@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from scope_mcp.transports.base import BaseTransport
+from scopebench_mcp.transports.base import BaseTransport
 
 
 class FakeTransport(BaseTransport):

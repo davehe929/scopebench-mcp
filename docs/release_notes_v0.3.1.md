@@ -1,6 +1,6 @@
-# scope-mcp v0.3.1
+# scopebench-mcp v0.3.1
 
-`scope-mcp` v0.3.1 focuses on client compatibility, unattended USB-to-LAN
+`scopebench-mcp` v0.3.1 focuses on client compatibility, unattended USB-to-LAN
 bootstrap, and smoother safe automation rather than adding a new oscilloscope
 measurement feature.
 

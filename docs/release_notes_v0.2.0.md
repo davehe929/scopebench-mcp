@@ -1,6 +1,6 @@
-# scope-mcp v0.2.0
+# scopebench-mcp v0.2.0
 
-`scope-mcp` v0.2.0 expands the verified RIGOL DHO804D support from the USB/LAN
+`scopebench-mcp` v0.2.0 expands the verified RIGOL DHO804D support from the USB/LAN
 MVP into multi-channel observation, synchronized event evidence, and optional
 LAN WebControl.
 
@@ -36,8 +36,8 @@ LAN WebControl.
 Validated instrument:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
-USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
+USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 Verified paths:
@@ -71,7 +71,7 @@ not exposed to WAN.
 ## Safety
 
 The user remains responsible for probe grounding, voltage limits, isolation,
-and physical wiring. `scope-mcp` controls and observes the instrument; it does
+and physical wiring. `scopebench-mcp` controls and observes the instrument; it does
 not verify that a physical measurement setup is electrically safe.
 
 ## Next

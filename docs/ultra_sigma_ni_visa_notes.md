@@ -1,4 +1,4 @@
-﻿# Ultra Sigma And NI-VISA Notes
+# Ultra Sigma And NI-VISA Notes
 
 ## What We Observed
 
@@ -13,7 +13,7 @@ Status: OK
 The verified VISA resource was:
 
 ```text
-USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 Direct VISA calls through `C:\Windows\System32\visa64.dll` worked without relying on the Ultra Sigma GUI.
@@ -25,7 +25,7 @@ Ultra Sigma 1.6.1 was observed hanging at `Load file...`. This did not prevent d
 Practical conclusion:
 
 - Ultra Sigma may be useful to install drivers/runtime.
-- The GUI is not required by `scope-mcp`.
+- The GUI is not required by `scopebench-mcp`.
 - If the GUI hangs, close or kill it and keep using direct VISA access.
 
 ## Windows Startup Compatibility Warning
@@ -48,7 +48,7 @@ Practical conclusion for USB mode:
 
 ## Dependency Position
 
-`scope-mcp` should not depend on Ultra Sigma GUI. It may depend on one of these transport options:
+`scopebench-mcp` should not depend on Ultra Sigma GUI. It may depend on one of these transport options:
 
 - USB VISA: requires a VISA runtime and USBTMC driver.
 - LAN TCP SCPI: requires network connectivity to the scope and no VISA runtime.

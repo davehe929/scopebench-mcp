@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ctypes
 
-from scope_mcp.transports.base import BaseTransport, TransportError
+from scopebench_mcp.transports.base import BaseTransport, TransportError
 
 
 VI_SUCCESS_MAX_CNT = 0x3FFF0006

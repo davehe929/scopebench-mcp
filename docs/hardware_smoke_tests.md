@@ -45,47 +45,47 @@ sent.
 Use the rear USB DEVICE port on the oscilloscope. The PC should have a working VISA runtime and USBTMC driver.
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py list
-python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
-python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
-python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py list
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py status --channel 1
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
 ```
 
 Expected verified device identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 Connection targeting smoke tests:
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR idn
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR --serial DHO8N282100201 idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py --serial YOUR_SCOPE_SERIAL idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR --serial YOUR_SCOPE_SERIAL idn
 ```
 
 MCP handler identify smoke tests:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_list; print(scope_list())"
-python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify())"
-python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(resource='USB0::0x1AB1::0x044D::DHO8N282100201::INSTR'))"
-python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_list; print(scope_list())"
+python -c "from scopebench_mcp.tool_handlers import scope_identify; print(scope_identify())"
+python -c "from scopebench_mcp.tool_handlers import scope_identify; print(scope_identify(resource='USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR'))"
+python -c "from scopebench_mcp.tool_handlers import scope_identify; print(scope_identify(serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Optional CSV output:
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\manual_usb_ch1.csv
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\manual_usb_ch1.csv
 ```
 
 MCP handler capture smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1'))"
 ```
 
 Expected capture files:
@@ -99,7 +99,7 @@ To explicitly test the default DHO800 screen-image path:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1_display_png', include_screenshot=True, screenshot_method='display_png'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_usb_ch1_display_png', include_screenshot=True, screenshot_method='display_png'))"
 ```
 
 After this test, run `scope_identify` or `*IDN?` again to confirm the instrument remains responsive.
@@ -108,10 +108,10 @@ MCP handler configuration smoke tests:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(source_channel=1, level_v=0.14, slope='positive', serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(acquisition_type='normal', memory_depth='AUTO', serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(source_channel=1, level_v=0.14, slope='positive', serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(acquisition_type='normal', memory_depth='AUTO', serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Each configuration smoke test should return a `status` object with readback
@@ -127,9 +127,9 @@ Validate USB/VISA readback for all three documented conditions:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='greater_than', source_channel=1, polarity='positive', width_s=3e-6, level_v=0.14, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='less_than', source_channel=1, polarity='negative', width_s=5e-6, level_v=0.14, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='between', source_channel=1, polarity='positive', lower_width_s=2e-6, upper_width_s=5e-6, level_v=0.14, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='greater_than', source_channel=1, polarity='positive', width_s=3e-6, level_v=0.14, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='less_than', source_channel=1, polarity='negative', width_s=5e-6, level_v=0.14, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_pulse_trigger; print(scope_configure_pulse_trigger(condition='between', source_channel=1, polarity='positive', lower_width_s=2e-6, upper_width_s=5e-6, level_v=0.14, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 For every response, confirm:
@@ -146,7 +146,7 @@ Repeat one representative condition over router LAN using
 configuration and acquisition state afterward. This D3a test validates
 configuration/readback only; bounded SINGLE composition belongs to D3b.
 
-Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+Verified on 2026-06-29 against DHO804D serial `YOUR_SCOPE_SERIAL`, firmware
 `00.01.05`:
 
 - USB/VISA returned exact semantic and raw readback for positive
@@ -181,7 +181,7 @@ short timeout condition separately and confirm it sends STOP without reading a
 waveform. Restore the original edge trigger and acquisition state in a
 `finally` path.
 
-Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+Verified on 2026-06-29 against DHO804D serial `YOUR_SCOPE_SERIAL`, firmware
 `00.01.05`:
 
 - CH1 measured `1 kHz`, `1 ms` period, `50%` positive duty, and about
@@ -228,7 +228,7 @@ Confirm:
 Repeat representative bounded evidence over router LAN port `5555`. Do not
 raise the public 1M cap from this test.
 
-Verified on 2026-06-29 against DHO804D serial `DHO8N282100201`, firmware
+Verified on 2026-06-29 against DHO804D serial `YOUR_SCOPE_SERIAL`, firmware
 `00.01.05`:
 
 - At the original 10k record depth, USB/VISA and router LAN each saved 1000
@@ -307,7 +307,7 @@ MCP handler measurement smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty', 'rise_time', 'fall_time'], serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty', 'rise_time', 'fall_time'], serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 The tool should return one entry per requested measurement. Invalid or
@@ -321,8 +321,8 @@ are enabled and visibly stable before running:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channels=[1,2], measurements=['frequency','vpp','rms'], serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_measure_timing; print(scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=['rr_delay','rf_delay','fr_delay','ff_delay','rr_phase','rf_phase','fr_phase','ff_phase'], serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure; print(scope_measure(channels=[1,2], measurements=['frequency','vpp','rms'], serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure_timing; print(scope_measure_timing(source_channel_a=1, source_channel_b=2, measurements=['rr_delay','rf_delay','fr_delay','ff_delay','rr_phase','rf_phase','fr_phase','ff_phase'], serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Each channel result should be present and structurally valid. With both probes
@@ -357,10 +357,10 @@ Example calls:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='start', channel=1, measurement='vpp', sample_count=1000, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='read', channel=1, measurement='vpp', serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='reset', channel=1, measurement='vpp', serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='stop', channel=1, measurement='vpp', serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='start', channel=1, measurement='vpp', sample_count=1000, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='read', channel=1, measurement='vpp', serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='reset', channel=1, measurement='vpp', serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure_statistics; print(scope_measure_statistics(action='stop', channel=1, measurement='vpp', serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Verified on 2026-06-29 against DHO804D firmware `00.01.05` over USB/VISA and
@@ -382,7 +382,7 @@ are safe for autoscale. This command changes oscilloscope settings.
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_autoscale; print(scope_autoscale(channel=1, confirm_physical_setup=True, wait_s=5, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_autoscale; print(scope_autoscale(channel=1, confirm_physical_setup=True, wait_s=5, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 The result should include a `status` object with readback channel, timebase,
@@ -393,7 +393,7 @@ MCP handler acquisition-control smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, serial='YOUR_SCOPE_SERIAL')); print(scope_control(action='stop', channel=1, wait_s=1, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 The `run` result should read back a non-STOP trigger state such as `TD`, `RUN`,
@@ -403,9 +403,9 @@ MCP handler cursor smoke tests:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='time', source_channel=1, cursor_a=-0.001, cursor_b=0.001, settle_s=0.5, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='amplitude', source_channel=1, cursor_a=0.05, cursor_b=0.25, settle_s=0.5, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='track', axis='time', source_channel=1, source_channel_b=2, cursor_a=-0.0004, cursor_b=0.0004, settle_s=0.5, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='time', source_channel=1, cursor_a=-0.001, cursor_b=0.001, settle_s=0.5, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='manual', axis='amplitude', source_channel=1, cursor_a=0.05, cursor_b=0.25, settle_s=0.5, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_cursor_measure; print(scope_cursor_measure(mode='track', axis='time', source_channel=1, source_channel_b=2, cursor_a=-0.0004, cursor_b=0.0004, settle_s=0.5, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Choose positions inside the current visible time and voltage ranges. Record the
@@ -419,7 +419,7 @@ MCP handler single-trigger capture smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1', serial='DHO8N282100201', screenshot_method='display_png'))"
+python -c "from scopebench_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1', serial='YOUR_SCOPE_SERIAL', screenshot_method='display_png'))"
 ```
 
 Expected behavior is an active trigger state followed by `STOP`, saved waveform
@@ -433,7 +433,7 @@ and visibly stable before running:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channels=[1,2], points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1_ch2', serial='DHO8N282100201', screenshot_method='display_png'))"
+python -c "from scopebench_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channels=[1,2], points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_usb_single_ch1_ch2', serial='YOUR_SCOPE_SERIAL', screenshot_method='display_png'))"
 ```
 
 Expected evidence and readback:
@@ -464,7 +464,7 @@ acceptable. RAW memory waveform reads require STOP state on DHO800.
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=10000, captures_dir='captures', capture_name='hardware_smoke_usb_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=10000, captures_dir='captures', capture_name='hardware_smoke_usb_memory_ch1', stop_before_capture=True, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 v0.3.0 chunked deep-memory USB smoke, run only after the 10k-point smoke and
@@ -472,7 +472,7 @@ operator confirmation:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=250000, max_points=250000, chunk_points=100000, max_duration_s=60, max_capture_bytes=134217728, captures_dir='captures', capture_name='hardware_smoke_usb_chunked_memory_ch1', stop_before_capture=True, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_memory; print(scope_acquire_memory(channel=1, points=250000, max_points=250000, chunk_points=100000, max_duration_s=60, max_capture_bytes=134217728, captures_dir='captures', capture_name='hardware_smoke_usb_chunked_memory_ch1', stop_before_capture=True, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Expected evidence includes `complete: true`, `points: 250000`,
@@ -498,7 +498,7 @@ reboot, the same `display_png` smoke completed in 3.7 seconds, produced a valid
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(captures_dir='captures', capture_name='hardware_smoke_usb_screen_only', serial='DHO8N282100201', screenshot_method='display_png'))"
+python -c "from scopebench_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(captures_dir='captures', capture_name='hardware_smoke_usb_screen_only', serial='YOUR_SCOPE_SERIAL', screenshot_method='display_png'))"
 ```
 
 Expected screenshot files:
@@ -524,7 +524,7 @@ Read-only WebControl discovery smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_webcontrol_status; print(scope_webcontrol_status(host='192.168.42.3', web_port=80))"
+python -c "from scopebench_mcp.tool_handlers import scope_webcontrol_status; print(scope_webcontrol_status(host='192.168.42.3', web_port=80))"
 ```
 
 Expected behavior:
@@ -550,7 +550,7 @@ Read-only WebControl browser capture smoke test:
 
 ```powershell
 python -m pip install -e ".[webcontrol]"
-python -c "from scope_mcp.tool_handlers import scope_webcontrol_capture; print(scope_webcontrol_capture(host='192.168.42.3', web_port=80, timeout_ms=30000, settle_ms=1500, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w2'))"
+python -c "from scopebench_mcp.tool_handlers import scope_webcontrol_capture; print(scope_webcontrol_capture(host='192.168.42.3', web_port=80, timeout_ms=30000, settle_ms=1500, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w2'))"
 ```
 
 Use `browser_channel="chromium"` after running `playwright install chromium`,
@@ -582,7 +582,7 @@ change trigger or acquisition settings.
 Gated WebControl input smoke test:
 
 ```powershell
-python -c "from scope_mcp.tool_handlers import scope_webcontrol_input; print(scope_webcontrol_input(host='192.168.42.3', action='click', x=990, y=80, expected_effect='Open the top-right Display menu', confirm_input=True, timeout_ms=20000, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w3_click_menu'))"
+python -c "from scopebench_mcp.tool_handlers import scope_webcontrol_input; print(scope_webcontrol_input(host='192.168.42.3', action='click', x=990, y=80, expected_effect='Open the top-right Display menu', confirm_input=True, timeout_ms=20000, browser_channel='msedge', captures_dir='captures', capture_name='hardware_smoke_lan_webcontrol_w3_click_menu'))"
 ```
 
 Only run this test after a human confirms remote front-panel input is allowed.
@@ -615,7 +615,7 @@ be reachable until static settings are applied:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_configure_lan_static; print(scope_configure_lan_static(ip_address='192.168.42.3', subnet_mask='255.255.255.0', gateway='192.168.42.2', dns='0.0.0.0', confirm_network_change=True, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_lan_static; print(scope_configure_lan_static(ip_address='192.168.42.3', subnet_mask='255.255.255.0', gateway='192.168.42.2', dns='0.0.0.0', confirm_network_change=True, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 Expected readback highlights:
@@ -644,10 +644,10 @@ Example handler probes after the scope LAN host and port are confirmed:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_identify; print(scope_identify(transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_status; print(scope_status(transport='lan', host='192.168.42.3', port=5555, channel=1, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(transport='lan', host='192.168.42.3', port=5555, channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_lan_ch1', serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(transport='lan', host='192.168.42.3', port=5555, capture_name='hardware_smoke_lan_screen_only', serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_identify; print(scope_identify(transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_status; print(scope_status(transport='lan', host='192.168.42.3', port=5555, channel=1, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_screen; print(scope_acquire_screen(transport='lan', host='192.168.42.3', port=5555, channel=1, points=1000, captures_dir='captures', capture_name='hardware_smoke_lan_ch1', serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_screenshot; print(scope_screenshot(transport='lan', host='192.168.42.3', port=5555, capture_name='hardware_smoke_lan_screen_only', serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 On the verified DHO804D, raw TCP SCPI answered on port `5555`; port `5025`
@@ -658,20 +658,20 @@ USB/VISA:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty'], transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope='positive', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(channel=1, acquisition_type='normal', memory_depth='AUTO', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='stop', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
-python -c "from scope_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_lan_single_ch1', transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201', screenshot_method='display_png'))"
+python -c "from scopebench_mcp.tool_handlers import scope_measure; print(scope_measure(channel=1, measurements=['frequency', 'period', 'vpp', 'mean', 'rms', 'duty'], transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_channel; print(scope_configure_channel(channel=1, enabled=True, coupling='DC', scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_timebase; print(scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_trigger; print(scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope='positive', transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_configure_acquisition; print(scope_configure_acquisition(channel=1, acquisition_type='normal', memory_depth='AUTO', transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_control; print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL')); print(scope_control(action='stop', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
+python -c "from scopebench_mcp.tool_handlers import scope_capture_single; print(scope_capture_single(channel=1, points=1000, trigger_timeout_s=10, poll_interval_s=0.1, run_after_capture=True, captures_dir='captures', capture_name='hardware_smoke_lan_single_ch1', transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL', screenshot_method='display_png'))"
 ```
 
 Optional LAN stopped-memory smoke test:
 
 ```powershell
 $env:PYTHONPATH='src'
-python -c "from scope_mcp.tool_handlers import scope_acquire_memory, scope_control; print(scope_acquire_memory(channel=1, points=5000, captures_dir='captures', capture_name='hardware_smoke_lan_memory_ch1', stop_before_capture=True, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='DHO8N282100201'))"
+python -c "from scopebench_mcp.tool_handlers import scope_acquire_memory, scope_control; print(scope_acquire_memory(channel=1, points=5000, captures_dir='captures', capture_name='hardware_smoke_lan_memory_ch1', stop_before_capture=True, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL')); print(scope_control(action='run', channel=1, wait_s=1, transport='lan', host='192.168.42.3', port=5555, serial='YOUR_SCOPE_SERIAL'))"
 ```
 
 After the USB multi-chunk smoke passes, repeat the same 250k-point range over

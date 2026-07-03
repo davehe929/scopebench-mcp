@@ -1,4 +1,4 @@
-﻿# RIGOL DHO804D 示波器接入记录
+# RIGOL DHO804D 示波器接入记录
 
 > Scope: RIGOL DHO804D over USB/VISA  
 > Date verified: 2026-06-17  
@@ -20,9 +20,9 @@
 
 ```text
 Model: RIGOL DHO804D
-Serial: DHO8N282100201
+Serial: YOUR_SCOPE_SERIAL
 Firmware: 00.01.05
-USB/VISA resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+USB/VISA resource: USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 说明：USB 口号以后可能变化，但 vendor/product/serial 通常不变。脚本默认自动搜索 `0x1AB1 / 0x044D`，不依赖固定 USB 口。
@@ -58,7 +58,7 @@ Status: OK
 兼容命令行入口：
 
 ```text
-src/scope_mcp/drivers/rigol_dho804d_visa.py
+src/scopebench_mcp/drivers/rigol_dho804d_visa.py
 ```
 
 它直接调用 Windows `visa64.dll`，不依赖 `pyvisa`。
@@ -66,35 +66,35 @@ src/scope_mcp/drivers/rigol_dho804d_visa.py
 在当前仓库中可以直接运行：
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py idn
 ```
 
 常用动作：
 
 ```powershell
 # 列出 VISA 仪器资源
-python src\scope_mcp\drivers\rigol_dho804d_visa.py list
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py list
 
 # 读取设备身份
-python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py idn
 
 # 读取常用状态
-python src\scope_mcp\drivers\rigol_dho804d_visa.py status --channel 1
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py status --channel 1
 
 # 应用一个适合 1 kHz / 0.2 V 级别 CH1 信号的基础观测配置
-python src\scope_mcp\drivers\rigol_dho804d_visa.py setup-basic --channel 1
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py setup-basic --channel 1
 
 # 读取当前屏幕波形并打印摘要
-python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000
 
 # 读取当前屏幕波形并保存 CSV
-python src\scope_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\scope_ch1.csv
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py read-screen --channel 1 --points 1000 --csv captures\scope_ch1.csv
 ```
 
 如果自动发现失败，可手动指定资源：
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR idn
 ```
 
 ## 4. 读取策略

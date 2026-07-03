@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import json
 
-from scope_mcp.capture import (
+from scopebench_mcp.capture import (
     ChunkedMemoryCaptureError,
     render_waveform_preview_png,
     write_capture_report,
@@ -18,7 +18,7 @@ from scope_mcp.capture import (
     write_screenshot_report,
     write_waveform_csv,
 )
-from scope_mcp.models import Waveform
+from scopebench_mcp.models import Waveform
 
 
 def make_waveform() -> Waveform:

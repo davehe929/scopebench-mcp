@@ -1,10 +1,10 @@
 # Development Plan
 
-This document records the current implementation plan for `scope-mcp`: goals, technical approach, milestones, and design decisions that should guide early development.
+This document records the current implementation plan for `scopebench-mcp`: goals, technical approach, milestones, and design decisions that should guide early development.
 
 ## Project Goal
 
-`scope-mcp` is an open-source MCP server plus AI skill for oscilloscope control and measurement evidence capture.
+`scopebench-mcp` is an open-source MCP server plus AI skill for oscilloscope control and measurement evidence capture.
 
 The first target is the RIGOL DHO800 series, verified with a RIGOL DHO804D. The first public version should let an AI agent:
 
@@ -24,8 +24,8 @@ Keep the layers separate:
 
 ```text
 AI agent
-  -> scope-mcp skill
-  -> scope-mcp MCP server
+  -> scopebench-mcp skill
+  -> scopebench-mcp MCP server
   -> RIGOL driver
   -> transport
       -> USB VISA / USBTMC
@@ -61,7 +61,7 @@ policy down from driver operations.
 Target module layout:
 
 ```text
-src/scope_mcp/
+src/scopebench_mcp/
   __main__.py
   cli.py
   mcp_server.py
@@ -79,7 +79,7 @@ src/scope_mcp/
 
 Compatibility rule:
 
-- Keep `src/scope_mcp/drivers/rigol_dho804d_visa.py` as a working compatibility wrapper.
+- Keep `src/scopebench_mcp/drivers/rigol_dho804d_visa.py` as a working compatibility wrapper.
 - Preserve existing commands: `list`, `idn`, `status`, `setup-basic`, and `read-screen`.
 - Move reusable logic into transport, driver, and capture modules behind that wrapper.
 
@@ -493,7 +493,7 @@ Part 5 documentation should include what is implemented now and what still requi
 
 ### M5 - Skill MVP
 
-- Update `skill/scope-mcp/SKILL.md` after tool names and response shapes stabilize.
+- Update `skill/scopebench-mcp/SKILL.md` after tool names and response shapes stabilize.
 - Document safe default workflow.
 - Document capture strategy and when to use screen versus memory acquisition.
 - Include explicit physical safety boundary.

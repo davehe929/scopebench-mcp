@@ -1,8 +1,8 @@
-﻿# scope-mcp
+# scopebench-mcp
 
 MCP server + skill for AI-controlled oscilloscopes.
 
-`scope-mcp` is a focused framework that lets AI agents connect to an oscilloscope, configure it, acquire waveform data, save visual captures, and return structured evidence through MCP tools. The first target is the RIGOL DHO800 series, starting from the DHO804D we have already tested.
+`scopebench-mcp` is a focused framework that lets AI agents connect to an oscilloscope, configure it, acquire waveform data, save visual captures, and return structured evidence through MCP tools. The first target is the RIGOL DHO800 series, starting from the DHO804D we have already tested.
 
 ## Current Focus
 
@@ -28,8 +28,8 @@ The intended flow is:
 
 ```text
 AI agent
-  -> scope-mcp skill: how to use the tools well
-  -> scope-mcp MCP server: actual tool calls
+  -> scopebench-mcp skill: how to use the tools well
+  -> scopebench-mcp MCP server: actual tool calls
   -> oscilloscope over USB or LAN
 ```
 
@@ -37,8 +37,8 @@ AI agent
 
 ```text
 docs/            Public project notes, roadmap, hardware notes, and vendor reference links
-src/scope_mcp/   Driver, transport, capture, and MCP server code
-skill/scope-mcp/ Codex/AI skill draft
+src/scopebench_mcp/   Driver, transport, capture, and MCP server code
+skill/scopebench-mcp/ Codex/AI skill draft
 examples/        Example command flows and capture reports
 captures/        Local waveform data, metadata, and screen/preview images, ignored by git
 scripts/         Temporary dev/test helper scripts
@@ -60,27 +60,63 @@ boundaries.
 
 ### Install
 
-Install the core package for driver and capture development:
+The public Python distribution name is `scopebench-mcp`. The earlier working
+name `scope-mcp` is used by an unrelated project on PyPI, so do **not** run
+`pip install scope-mcp` for this project.
+
+Install the wheel from the matching GitHub Release bundle into a dedicated
+virtual environment:
 
 ```powershell
-pip install -e .
+py -m venv .venv
+.venv\Scripts\python -m pip install ".\scopebench_mcp-0.3.1-py3-none-any.whl[mcp]"
 ```
 
-Install the MCP server extra when you want to run the MCP server:
+For optional LAN WebControl panel capture, install the WebControl extra and a
+browser:
 
 ```powershell
-pip install -e ".[mcp]"
+.venv\Scripts\python -m pip install ".\scopebench_mcp-0.3.1-py3-none-any.whl[mcp,webcontrol]"
+.venv\Scripts\playwright install chromium
 ```
 
-For optional LAN WebControl panel capture, install Playwright and one browser:
+The wheel contains the same canonical Agent Skill as the repository. Export it
+to the exact Skill directory recognized by your client; the destination must
+not already exist:
 
 ```powershell
-pip install -e ".[mcp,webcontrol]"
+.venv\Scripts\scopebench-mcp-skill "C:\path\to\client-skills\scopebench-mcp"
+```
+
+Restart the client or open a fresh conversation after registering the MCP
+server and Skill. See `docs/client_platform_compatibility.md` for the supported
+client directories and `INSTALL.md` for the complete end-user flow.
+
+A complete release bundle contains:
+
+```text
+scopebench-mcp-v0.3.1/
+  scopebench_mcp-0.3.1-py3-none-any.whl
+  skill/scopebench-mcp/SKILL.md
+  INSTALL.md
+  SHA256SUMS
+```
+
+For source development, install the project in editable mode:
+
+```powershell
+python -m pip install -e ".[mcp]"
+```
+
+Include the WebControl extra when browser-rendered panel capture is needed:
+
+```powershell
+python -m pip install -e ".[mcp,webcontrol]"
 playwright install chromium
 ```
 
 Playwright-managed browser revisions are version-specific. Run the install
-command from the same Python environment that launches `scope-mcp`; a Chromium
+command from the same Python environment that launches `scopebench-mcp`; a Chromium
 download made by another virtual environment may not match. Alternatively use
 an installed supported browser by passing `browser_channel="msedge"` or
 `browser_channel="chrome"`.
@@ -99,18 +135,18 @@ python -m unittest discover -s tests
 Run the MCP server:
 
 ```powershell
-scope-mcp
+scopebench-mcp
 ```
 
-On Windows, editable installs usually place `scope-mcp.exe` in a Python `Scripts` directory. If your MCP client cannot find `scope-mcp`, add that `Scripts` directory to `PATH` or use the full path in the MCP client config.
+On Windows, editable installs usually place `scopebench-mcp.exe` in a Python `Scripts` directory. If your MCP client cannot find `scopebench-mcp`, add that `Scripts` directory to `PATH` or use the full path in the MCP client config.
 
 Minimal MCP client config:
 
 ```json
 {
   "mcpServers": {
-    "scope-mcp": {
-      "command": "scope-mcp",
+    "scopebench-mcp": {
+      "command": "scopebench-mcp",
       "args": []
     }
   }
@@ -125,21 +161,21 @@ For the verified DHO804D path, connect the PC to the rear USB DEVICE port and
 confirm your VISA runtime can see the instrument:
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py list
-python src\scope_mcp\drivers\rigol_dho804d_visa.py idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py list
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py idn
 ```
 
 Expected verified identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 The compatibility CLI keeps the same default behavior and also accepts an
 optional serial check:
 
 ```powershell
-python src\scope_mcp\drivers\rigol_dho804d_visa.py --serial DHO8N282100201 idn
+python src\scopebench_mcp\drivers\rigol_dho804d_visa.py --serial YOUR_SCOPE_SERIAL idn
 ```
 
 ### Common MCP Tool Flow
@@ -307,7 +343,7 @@ check ARP/MAC reachability before treating a LAN result as real.
 
 ## Existing Assets Imported
 
-- `src/scope_mcp/drivers/rigol_dho804d_visa.py`
+- `src/scopebench_mcp/drivers/rigol_dho804d_visa.py`
   Existing Windows VISA helper that can list instruments, query `*IDN?`, read status, apply a basic CH1 setup, and capture screen waveform data.
 
 - `docs/rigol_dho804d_scope_notes.md`

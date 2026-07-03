@@ -1,6 +1,6 @@
-﻿# Documentation Index
+# Documentation Index
 
-This directory keeps the public project notes for `scope-mcp`: goals, roadmap, hardware notes, tool design, capture evidence shape, and skill guidance.
+This directory keeps the public project notes for `scopebench-mcp`: goals, roadmap, hardware notes, tool design, capture evidence shape, and skill guidance.
 
 ## Start Here
 
@@ -66,7 +66,7 @@ This directory keeps the public project notes for `scope-mcp`: goals, roadmap, h
 ## Examples
 
 - `../examples/mcp_client_config.json`
-  Minimal MCP client configuration for launching `scope-mcp`.
+  Minimal MCP client configuration for launching `scopebench-mcp`.
 
 - `../examples/usb_dho804d_flow.md`
   USB/VISA DHO804D discovery, configuration, screenshot, and screen waveform flow.

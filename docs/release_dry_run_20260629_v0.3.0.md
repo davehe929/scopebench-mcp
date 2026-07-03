@@ -1,12 +1,12 @@
-# Release Dry Run - scope-mcp v0.3.0 - 2026-06-29
+# Release Dry Run - scopebench-mcp v0.3.0 - 2026-06-29
 
-This note records the local release dry run for `scope-mcp` v0.3.0.
+This note records the local release dry run for `scopebench-mcp` v0.3.0.
 
 ## Release Target
 
 ```text
 Package version: 0.3.0
-Planned local tag: scope-mcp-v0.3.0
+Planned local private milestone tag: v0.3.0
 License: Apache-2.0
 Python: >=3.11
 ```
@@ -22,16 +22,16 @@ by CI:
 
 ```text
 python -m pip install -e .
-Successfully built scope-mcp
-Successfully installed scope-mcp-0.3.0
+Successfully built scopebench-mcp
+Successfully installed scopebench-mcp-0.3.0
 ```
 
 Verified metadata:
 
 ```text
-project.name: scope-mcp
+project.name: scopebench-mcp
 project.version: 0.3.0
-entry point: scope-mcp = scope_mcp.__main__:main
+entry point: scopebench-mcp = scopebench_mcp.__main__:main
 installed distribution version: 0.3.0
 license: Apache-2.0
 ```
@@ -65,8 +65,8 @@ MCP tool count: 23
 Validated device:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
-USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
+USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 New v0.3.0 hardware evidence includes:

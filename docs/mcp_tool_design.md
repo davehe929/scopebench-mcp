@@ -7,8 +7,8 @@ A connection target can be USB or LAN.
 ```json
 {
   "transport": "usb",
-  "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
-  "serial": "DHO8N282100201"
+  "resource": "USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR",
+  "serial": "YOUR_SCOPE_SERIAL"
 }
 ```
 
@@ -651,7 +651,7 @@ Prefer structured JSON like:
   "instrument": {
     "vendor": "RIGOL TECHNOLOGIES",
     "model": "DHO804D",
-    "serial": "DHO8N282100201",
+    "serial": "YOUR_SCOPE_SERIAL",
     "firmware": "00.01.05"
   },
   "channel": 1,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import socket
 
-from scope_mcp.transports.base import BaseTransport, TransportError
+from scopebench_mcp.transports.base import BaseTransport, TransportError
 
 
 class TcpTransportError(TransportError):

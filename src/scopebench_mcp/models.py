@@ -1,4 +1,4 @@
-"""Shared data models for scope-mcp."""
+"""Shared data models for scopebench-mcp."""
 
 from __future__ import annotations
 

@@ -21,8 +21,8 @@ Meaning:
 Validated device:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
-USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
+USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 Final USB smoke test passed:
@@ -31,8 +31,8 @@ Final USB smoke test passed:
 - compatibility CLI `idn`
 - compatibility CLI `status --channel 1`
 - MCP handler `scope_list`
-- MCP handler `scope_identify(serial="DHO8N282100201")`
-- MCP handler `scope_status(channel=1, serial="DHO8N282100201")`
+- MCP handler `scope_identify(serial="YOUR_SCOPE_SERIAL")`
+- MCP handler `scope_status(channel=1, serial="YOUR_SCOPE_SERIAL")`
 - MCP handler `scope_screenshot(..., screenshot_method="display_png")`
 - MCP handler `scope_acquire_screen(channel=1, points=1000, ..., screenshot_method="display_png")`
 - post-capture `*IDN?`

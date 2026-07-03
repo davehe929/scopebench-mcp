@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from scope_mcp.webcontrol import HTTPProbeResponse, probe_webcontrol
+from scopebench_mcp.webcontrol import HTTPProbeResponse, probe_webcontrol
 
 
 class WebControlProbeTests(unittest.TestCase):

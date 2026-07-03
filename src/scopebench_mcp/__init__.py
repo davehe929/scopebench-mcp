@@ -1,0 +1,2 @@
+"""scopebench-mcp package seed."""
+

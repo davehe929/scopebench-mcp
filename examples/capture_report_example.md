@@ -9,11 +9,11 @@ Here the caller requested 2000 NORMAL screen points and the instrument returned
   "instrument": {
     "vendor": "RIGOL TECHNOLOGIES",
     "model": "DHO804D",
-    "serial": "DHO8N282100201",
+    "serial": "YOUR_SCOPE_SERIAL",
     "firmware": "00.01.05"
   },
   "transport": "usb",
-  "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
+  "resource": "USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR",
   "channel": 1,
   "requested_points": 2000,
   "points": 1000,
@@ -71,11 +71,11 @@ For a standalone `scope_screenshot` response, no waveform CSV is written:
   "instrument": {
     "vendor": "RIGOL TECHNOLOGIES",
     "model": "DHO804D",
-    "serial": "DHO8N282100201",
+    "serial": "YOUR_SCOPE_SERIAL",
     "firmware": "00.01.05"
   },
   "transport": "usb",
-  "resource": "USB0::0x1AB1::0x044D::DHO8N282100201::INSTR",
+  "resource": "USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR",
   "files": {
     "directory": "captures/example_screen_only",
     "metadata": "captures/example_screen_only/metadata.json",

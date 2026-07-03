@@ -1,12 +1,12 @@
 [project]
-name = "scope-mcp"
+name = "scopebench-mcp"
 version = "0.3.1"
 description = "MCP server and skill for AI-controlled oscilloscopes."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 authors = [
-  { name = "scope-mcp contributors" }
+  { name = "scopebench-mcp contributors" }
 ]
 
 [project.optional-dependencies]
@@ -18,8 +18,31 @@ webcontrol = [
 ]
 
 [project.scripts]
-scope-mcp = "scope_mcp.__main__:main"
+scopebench-mcp = "scopebench_mcp.__main__:main"
+scopebench-mcp-skill = "scopebench_mcp.skill_bundle:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build]
+skip-excluded-dirs = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scopebench_mcp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skill/scopebench-mcp" = "scopebench_mcp/_bundled_skill/scopebench-mcp"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+  ".github",
+  "AGENTS.md",
+  "INSTALL.md",
+  "docs",
+  "examples",
+  "scripts",
+  "skill",
+  "src",
+  "tests",
+]

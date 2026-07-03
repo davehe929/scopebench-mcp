@@ -172,7 +172,7 @@ def _http_get(
             headers={
                 "Accept": "text/html,application/xhtml+xml",
                 "Connection": "close",
-                "User-Agent": "scope-mcp-webcontrol-probe/0",
+                "User-Agent": "scopebench-mcp-webcontrol-probe/0",
             },
         )
         response = connection.getresponse()

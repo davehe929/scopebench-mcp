@@ -10,7 +10,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from scope_mcp.transports.tcp import TCPTransport
+from scopebench_mcp.transports.tcp import TCPTransport
 
 
 def run_one_shot_server(handler: Callable[[socket.socket], None]) -> tuple[str, int]:

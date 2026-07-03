@@ -1,4 +1,4 @@
-﻿# Compatibility Matrix
+# Compatibility Matrix
 
 | Vendor | Series | Model | Transport | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -11,9 +11,9 @@
 
 ```text
 Model: RIGOL DHO804D
-Serial: DHO8N282100201
+Serial: YOUR_SCOPE_SERIAL
 Firmware: 00.01.05
-USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+USB resource: USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 ```
 
 ## Validation Log
@@ -43,7 +43,7 @@ used. The server registered 24 tools.
 
 Read-only `scope_network_status` opened the known USB target, returned connected
 manual LAN configuration at `192.168.42.3/24` with MAC
-`00:19:AF:9E:BE:98`, then identified the same DHO804D serial over raw LAN SCPI
+`YOUR_SCOPE_MAC`, then identified the same DHO804D serial over raw LAN SCPI
 port `5555`. It sent no LAN configuration write or apply command.
 
 One session authorization covered the safe low-voltage AUTO workflow. AUTO
@@ -93,7 +93,7 @@ Validated the intended wireless bench topology with a Beirui Pgyer X1 Pro:
 PC Wi-Fi:        192.168.42.199/24
 Router gateway:  192.168.42.1
 DHO804D wired:   192.168.42.3/24
-DHO804D MAC:     00:19:AF:9E:BE:98
+DHO804D MAC:     YOUR_SCOPE_MAC
 ```
 
 The DHO804D static address, mask, gateway, and manual mode were applied through
@@ -342,7 +342,7 @@ Commands passed:
 Observed identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 Observed capture evidence:
@@ -382,7 +382,7 @@ Default project behavior:
 
 Important note:
 
-Earlier tests that attempted to read one extra byte after the PNG payload caused the DHO804D `RIGOL_SCOPE` application to crash/restart. This is treated as a host-side binary block reader bug in `scope-mcp`, with a possible instrument-side robustness issue. The transport now defaults to exact-length payload reads.
+Earlier tests that attempted to read one extra byte after the PNG payload caused the DHO804D `RIGOL_SCOPE` application to crash/restart. This is treated as a host-side binary block reader bug in `scopebench-mcp`, with a possible instrument-side robustness issue. The transport now defaults to exact-length payload reads.
 
 ### 2026-06-26 - DHO804D USB/VISA MCP Screenshot Smoke Test
 
@@ -430,24 +430,24 @@ Connection targeting passed:
 
 - `rigol_dho804d_visa.py list`
 - `rigol_dho804d_visa.py idn`
-- `rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::DHO8N282100201::INSTR --serial DHO8N282100201 idn`
+- `rigol_dho804d_visa.py --resource USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR --serial YOUR_SCOPE_SERIAL idn`
 - `scope_list()`
 - `scope_identify()`
-- `scope_identify(resource="USB0::0x1AB1::0x044D::DHO8N282100201::INSTR")`
-- `scope_identify(serial="DHO8N282100201")`
+- `scope_identify(resource="USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR")`
+- `scope_identify(serial="YOUR_SCOPE_SERIAL")`
 
 Observed identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 Configuration tools passed over USB/VISA:
 
-- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial="DHO8N282100201")`
-- `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial="DHO8N282100201")`
-- `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="DHO8N282100201")`
-- `scope_configure_acquisition(acquisition_type="normal", memory_depth="AUTO", serial="DHO8N282100201")`
+- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.1, offset_v=0, probe_ratio=10, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_timebase(scale_s_per_div=0.001, offset_s=0, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_trigger(source_channel=1, level_v=0.14, slope="positive", serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_acquisition(acquisition_type="normal", memory_depth="AUTO", serial="YOUR_SCOPE_SERIAL")`
 
 Hardware note:
 
@@ -455,8 +455,8 @@ Hardware note:
 
 Screenshot tools passed over USB/VISA:
 
-- `scope_acquire_screen(channel=1, points=1000, screenshot_method="display_png", serial="DHO8N282100201")`
-- `scope_screenshot(screenshot_method="display_png", serial="DHO8N282100201")`
+- `scope_acquire_screen(channel=1, points=1000, screenshot_method="display_png", serial="YOUR_SCOPE_SERIAL")`
+- `scope_screenshot(screenshot_method="display_png", serial="YOUR_SCOPE_SERIAL")`
 
 Observed files:
 
@@ -486,7 +486,7 @@ Scope IP: 192.168.10.3
 PC Ethernet IP: 192.168.10.2/24
 Gateway on scope: 192.168.10.2
 Scope LAN status: CONNECTED
-Scope MAC: 00:19:AF:9E:BE:98
+Scope MAC: YOUR_SCOPE_MAC
 ```
 
 Observed behavior:
@@ -510,7 +510,7 @@ Scope IP: 192.168.42.3
 PC Ethernet IP: 192.168.42.2/24
 Gateway on scope: 192.168.42.2
 Scope LAN status via front panel and USB SCPI: CONNECTED
-Scope MAC shown on front panel: 00:19:AF:9E:BE:98
+Scope MAC shown on front panel: YOUR_SCOPE_MAC
 ```
 
 Observed behavior on the isolated subnet:
@@ -534,11 +534,11 @@ Validated direct PC-to-scope Ethernet after USB-assisted LAN configuration.
 Setup:
 
 ```text
-Scope USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
+Scope USB resource: USB0::0x1AB1::0x044D::YOUR_SCOPE_SERIAL::INSTR
 Scope LAN IP: 192.168.42.3
 PC Ethernet IP: 192.168.42.2/24
 Scope gateway: 192.168.42.2
-Scope MAC: 00:19:af:9e:be:98
+Scope MAC: YOUR_SCOPE_MAC
 Raw SCPI port: 5555
 ```
 
@@ -575,16 +575,16 @@ Network and protocol validation:
 - Raw TCP SCPI on `192.168.42.3:5555` returned:
 
 ```text
-*IDN? => RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+*IDN? => RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 :SYSTem:ERRor? => 0,"No error"
 ```
 
 MCP handler LAN smoke tests passed:
 
 ```text
-scope_configure_lan_static(ip_address="192.168.42.3", subnet_mask="255.255.255.0", gateway="192.168.42.2", dns="0.0.0.0", confirm_network_change=True, serial="DHO8N282100201")
-scope_identify(transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")
-scope_status(transport="lan", host="192.168.42.3", port=5555, channel=1, serial="DHO8N282100201")
+scope_configure_lan_static(ip_address="192.168.42.3", subnet_mask="255.255.255.0", gateway="192.168.42.2", dns="0.0.0.0", confirm_network_change=True, serial="YOUR_SCOPE_SERIAL")
+scope_identify(transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")
+scope_status(transport="lan", host="192.168.42.3", port=5555, channel=1, serial="YOUR_SCOPE_SERIAL")
 ```
 
 Important notes:
@@ -607,18 +607,18 @@ Target:
 transport: lan
 host: 192.168.42.3
 port: 5555
-serial: DHO8N282100201
+serial: YOUR_SCOPE_SERIAL
 ```
 
 Small command tools passed:
 
-- `scope_status(channel=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_measure(channel=1, measurements=["frequency", "period", "vpp", "mean", "rms", "duty"], transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope="positive", transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_configure_acquisition(channel=1, acquisition_type="normal", memory_depth="AUTO", transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
-- `scope_control(action="run" | "stop", channel=1, wait_s=1, transport="lan", host="192.168.42.3", port=5555, serial="DHO8N282100201")`
+- `scope_status(channel=1, transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_measure(channel=1, measurements=["frequency", "period", "vpp", "mean", "rms", "duty"], transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_channel(channel=1, enabled=True, coupling="DC", scale_v_per_div=0.05, offset_v=0, probe_ratio=1, transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_timebase(channel=1, scale_s_per_div=0.000002, offset_s=0, transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_trigger(channel=1, source_channel=1, level_v=0, slope="positive", transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_configure_acquisition(channel=1, acquisition_type="normal", memory_depth="AUTO", transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
+- `scope_control(action="run" | "stop", channel=1, wait_s=1, transport="lan", host="192.168.42.3", port=5555, serial="YOUR_SCOPE_SERIAL")`
 
 Binary block tools passed:
 
@@ -676,14 +676,14 @@ scope_measure(
     "rise_time",
     "fall_time",
   ],
-  serial="DHO8N282100201",
+  serial="YOUR_SCOPE_SERIAL",
 )
 ```
 
 Observed identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 Observed measurement behavior:
@@ -706,7 +706,7 @@ scope_autoscale(
   channel=1,
   confirm_physical_setup=True,
   wait_s=5,
-  serial="DHO8N282100201",
+  serial="YOUR_SCOPE_SERIAL",
 )
 ```
 
@@ -750,14 +750,14 @@ scope_acquire_memory(
   channel=1,
   points=10000,
   stop_before_capture=True,
-  serial="DHO8N282100201",
+  serial="YOUR_SCOPE_SERIAL",
 )
 ```
 
 Observed identity:
 
 ```text
-RIGOL TECHNOLOGIES,DHO804D,DHO8N282100201,00.01.05
+RIGOL TECHNOLOGIES,DHO804D,YOUR_SCOPE_SERIAL,00.01.05
 ```
 
 Observed capture behavior:
@@ -794,8 +794,8 @@ Validated the current `scope_control` MCP handler path over USB/VISA with
 serial targeting:
 
 ```text
-scope_control(action="run", channel=1, serial="DHO8N282100201")
-scope_control(action="stop", channel=1, serial="DHO8N282100201")
+scope_control(action="run", channel=1, serial="YOUR_SCOPE_SERIAL")
+scope_control(action="stop", channel=1, serial="YOUR_SCOPE_SERIAL")
 ```
 
 Observed behavior:
@@ -814,7 +814,7 @@ Observed behavior:
 ### 2026-06-28 - DHO804D Chunked Deep-Memory USB/LAN Parity
 
 Validated the v0.3.0 chunked `scope_acquire_memory` path against DHO804D serial
-`DHO8N282100201`, firmware `00.01.05`, over both USB/VISA and router LAN TCP
+`YOUR_SCOPE_SERIAL`, firmware `00.01.05`, over both USB/VISA and router LAN TCP
 SCPI port 5555.
 
 The scope was temporarily changed from its original 10k record depth to 1M,
@@ -846,7 +846,7 @@ claimed as verified.
 ### 2026-06-29 - DHO804D Statistical Measurement USB/LAN Parity
 
 Validated `scope_measure_statistics` with CH1 Vpp against DHO804D serial
-`DHO8N282100201`, firmware `00.01.05`, over USB/VISA and router LAN TCP SCPI
+`YOUR_SCOPE_SERIAL`, firmware `00.01.05`, over USB/VISA and router LAN TCP SCPI
 port 5555.
 
 - Baseline statistics display was OFF and configured `COUNt` was 1000.
@@ -869,7 +869,7 @@ clients can reconfigure or reset it between calls.
 ### 2026-06-29 - DHO804D Pulse-Width Trigger USB/LAN Parity
 
 Validated the D3a `scope_configure_pulse_trigger` path against DHO804D serial
-`DHO8N282100201`, firmware `00.01.05`.
+`YOUR_SCOPE_SERIAL`, firmware `00.01.05`.
 
 USB/VISA passed all documented DHO800 pulse-width conditions:
 

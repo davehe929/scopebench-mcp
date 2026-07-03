@@ -62,11 +62,16 @@ Then create a clean public repository from the prepared working tree with a sing
 chore: initial public release
 ```
 
-Tag the first release:
+Tag the first public release with the version that users actually receive:
 
 ```text
-v0.1.0
+v0.3.1
 ```
+
+The earlier `v0.1.0`, `v0.2.0`, and `v0.3.0` labels were private development
+milestones. Do not recreate them as public releases merely to make the public
+repository start at 0.1.0. Version numbers describe product maturity, not the
+number of releases visible in a repository.
 
 ## After Public Release
 
@@ -76,9 +81,9 @@ Recommended public history shape:
 
 ```text
 main
-  chore: initial public release       tag: v0.1.0
-  release: v0.2.0                     tag: v0.2.0
-  release: v0.3.0                     tag: v0.3.0
+  chore: initial public release       tag: v0.3.1
+  release: v0.4.0                     tag: v0.4.0
+  release: v0.5.0                     tag: v0.5.0
 ```
 
 Public `main` should stay clean and readable. Avoid pushing every private development commit to the public repository.
@@ -101,18 +106,15 @@ same DHO804D has also passed LAN TCP SCPI parity validation, direct screenshot,
 configuration, measurement, acquisition-control, autoscale, and bounded memory
 capture smoke tests.
 
-The first curated public release can therefore include the current verified
-USB+LAN feature set instead of publishing the older capability slices as
-separate releases:
+The first curated public release includes the current verified USB+LAN feature
+set instead of publishing the older capability slices as separate releases:
 
-- `v0.1.0`: verified DHO804D USB/VISA and LAN TCP SCPI MVP, MCP tools,
-  screenshots, capture reports, measurements, configuration, acquisition
-  control, and bounded stopped-memory capture.
-- `v0.2.0`: verified multi-channel measurements, timing and cursor readback,
-  synchronized multi-channel SINGLE evidence, Router LAN topology, and optional
-  LAN WebControl capture/input.
-- `v0.3.0`: bounded chunked deep-memory evidence, statistical measurement
-  sessions, and pulse-width trigger composition.
+- `v0.3.1` (first public release): verified DHO804D USB/VISA and LAN TCP SCPI,
+  MCP tools, screenshots, capture reports, measurements, configuration,
+  acquisition control, bounded stopped-memory capture, multi-channel and timing
+  evidence, optional LAN WebControl, chunked deep-memory evidence, statistical
+  measurements, pulse-width trigger composition, read-only USB-to-LAN address
+  bootstrap, and client-compatibility fixes.
 - `v1.0.0`: stable documented release with a broader tested compatibility
   matrix.
 
@@ -123,7 +125,7 @@ Do not tag a release as supporting hardware or transports that have not been tes
 Use cautious wording:
 
 ```text
-scope-mcp is an open-source MCP server and skill for AI-controlled oscilloscopes.
+scopebench-mcp is an open-source MCP server and skill for AI-controlled oscilloscopes.
 Initial target: RIGOL DHO800 series, validated with DHO804D.
 ```
 

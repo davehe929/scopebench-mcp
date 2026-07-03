@@ -4,8 +4,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from scope_mcp.mcp_server import create_server
-from scope_mcp import tool_handlers
+from scopebench_mcp.mcp_server import create_server
+from scopebench_mcp import tool_handlers
 
 
 MCP_INSTALLED = importlib.util.find_spec("mcp") is not None

@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from scope_mcp.drivers.rigol_dho import (
+from scopebench_mcp.drivers.rigol_dho import (
     autoscale,
     capture_screen_image,
     configure_acquisition,
@@ -971,13 +971,13 @@ class RigolDhoDriverTests(unittest.TestCase):
                 ":LAN:SMASk?": "255.255.255.0",
                 ":LAN:GATeway?": "192.168.42.2",
                 ":LAN:DNS?": "0.0.0.0",
-                ":LAN:MAC?": "00:19:af:9e:be:98",
+                ":LAN:MAC?": "02:00:00:00:00:01",
             }
         )
         status = read_lan_status(transport)
         self.assertEqual(status["status"], "CONNECTED")
         self.assertEqual(status["ip_address"], "192.168.42.3")
-        self.assertEqual(status["mac"], "00:19:af:9e:be:98")
+        self.assertEqual(status["mac"], "02:00:00:00:00:01")
 
     def test_capture_screen_image_prefers_display_png(self) -> None:
         transport = FakeTransport(binary_payload=b"\x89PNG\r\n\x1a\nfake")

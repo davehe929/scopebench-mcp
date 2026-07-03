@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Callable, Iterator
 
-from scope_mcp.capture import (
+from scopebench_mcp.capture import (
     estimate_chunked_memory_capture_bytes,
     write_capture_report,
     write_chunked_memory_capture_report,
@@ -20,7 +20,7 @@ from scope_mcp.capture import (
     write_webcontrol_capture_report,
     write_webcontrol_input_report,
 )
-from scope_mcp.drivers.rigol_dho import (
+from scopebench_mcp.drivers.rigol_dho import (
     arm_single_and_wait,
     autoscale,
     capture_screen_image,
@@ -53,17 +53,17 @@ from scope_mcp.drivers.rigol_dho import (
     validate_measurement_statistics_request,
     validate_timing_measurement_request,
 )
-from scope_mcp.models import Waveform
-from scope_mcp.transports.base import BaseTransport
-from scope_mcp.transports.tcp import TCPTransport
-from scope_mcp.transports.visa import (
+from scopebench_mcp.models import Waveform
+from scopebench_mcp.transports.base import BaseTransport
+from scopebench_mcp.transports.tcp import TCPTransport
+from scopebench_mcp.transports.visa import (
     VisaError,
     VisaTransport,
     describe_usb_resources,
     select_usb_resource,
 )
-from scope_mcp.webcontrol import probe_webcontrol
-from scope_mcp.webcontrol_browser import (
+from scopebench_mcp.webcontrol import probe_webcontrol
+from scopebench_mcp.webcontrol_browser import (
     BrowserPanelCapture,
     BrowserPanelInteraction,
     capture_webcontrol_panel,

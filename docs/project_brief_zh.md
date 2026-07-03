@@ -1,8 +1,8 @@
-﻿# scope-mcp 项目总纲
+# scopebench-mcp 项目总纲
 
 ## 1. 项目目标
 
-`scope-mcp` 的目标是做一个让 AI agent 可以稳定使用示波器的框架。
+`scopebench-mcp` 的目标是做一个让 AI agent 可以稳定使用示波器的框架。
 
 它不是一个完整的 AI 实验室平台，也不是绑定某个硬件项目的调试脚本。它只聚焦一件事：
 
@@ -38,8 +38,8 @@ Skill 是使用策略层：
 
 ```text
 AI agent
-  -> scope-mcp skill：知道如何正确使用示波器
-  -> scope-mcp MCP server：真正控制示波器
+  -> scopebench-mcp skill：知道如何正确使用示波器
+  -> scopebench-mcp MCP server：真正控制示波器
   -> RIGOL oscilloscope：USB 或 LAN
 ```
 
@@ -58,11 +58,11 @@ AI agent
 
 已迁入文件：
 
-- `src/scope_mcp/drivers/rigol_dho804d_visa.py`
+- `src/scopebench_mcp/drivers/rigol_dho804d_visa.py`
 - `docs/rigol_dho804d_scope_notes.md`
 - `docs/ultra_sigma_ni_visa_notes.md`
 - `docs/usb_lan_strategy.md`
-- `skill/scope-mcp/SKILL.md`
+- `skill/scopebench-mcp/SKILL.md`
 
 ## 4. 第一版范围
 
@@ -180,7 +180,7 @@ AI 不应该假装可以：
 仓库名：
 
 ```text
-scope-mcp
+scopebench-mcp
 ```
 
 原因：
@@ -221,6 +221,6 @@ scope-mcp
 
 ## 10. 当前状态一句话
 
-`scope-mcp` 现在是一个项目种子：已有真实 DHO804D USB/VISA 验证脚本、现场记录和 MCP/skill 规划，但 MCP server 本体还没有实现。
+`scopebench-mcp` 现在是一个项目种子：已有真实 DHO804D USB/VISA 验证脚本、现场记录和 MCP/skill 规划，但 MCP server 本体还没有实现。
 
 

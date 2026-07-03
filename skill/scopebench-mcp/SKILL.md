@@ -1,12 +1,12 @@
 ---
-name: scope-mcp
-description: Use when an AI agent needs to control a supported oscilloscope through the scope-mcp MCP server, configure channels/timebase/trigger/acquisition, capture screenshots or waveform evidence, and summarize oscilloscope data safely.
+name: scopebench-mcp
+description: Use when an AI agent needs to control a supported oscilloscope through the scopebench-mcp MCP server, configure channels/timebase/trigger/acquisition, capture screenshots or waveform evidence, and summarize oscilloscope data safely.
 ---
 
-# scope-mcp
+# scopebench-mcp
 
 Use this skill when the user asks you to use an oscilloscope through the
-`scope-mcp` MCP server.
+`scopebench-mcp` MCP server.
 
 ## Core Rule
 
@@ -70,13 +70,13 @@ For USB targets, prefer explicit identity when the user has provided it:
 ```json
 {
   "transport": "usb",
-  "serial": "DHO8N282100201"
+  "serial": "YOUR_SCOPE_SERIAL"
 }
 ```
 
 If both `resource` and `serial` are available, pass both. Treat `resource` as
 the transport address and `serial` as an identity constraint. When `serial` is
-provided, `scope-mcp` uses `*IDN?` as the final authority and fails if the
+provided, `scopebench-mcp` uses `*IDN?` as the final authority and fails if the
 opened instrument serial does not match.
 
 If multiple USB scopes are present and no explicit target was provided, ask the

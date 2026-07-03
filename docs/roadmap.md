@@ -1,4 +1,4 @@
-﻿# Roadmap
+# Roadmap
 
 ## P0 - Project Seed
 
@@ -174,7 +174,7 @@ Hardware validation:
 
 Goal: make the project understandable and close to a clean public snapshot.
 
-- Update `skill/scope-mcp/SKILL.md` to match implemented tools exactly.
+- Update `skill/scopebench-mcp/SKILL.md` to match implemented tools exactly.
 - Add README quickstart for USB and LAN.
 - Add MCP client config examples.
 - Add example capture report structure without committing generated large captures.
@@ -475,7 +475,7 @@ interface, not as a replacement for SCPI:
   and layout-dependent.
 
 This work uses the instrument's existing remote front panel; it does not add a
-new GUI application to `scope-mcp`.
+new GUI application to `scopebench-mcp`.
 
 Execution split:
 

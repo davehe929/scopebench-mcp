@@ -1,6 +1,6 @@
-﻿# AGENTS.md
+# AGENTS.md
 
-This repository is `scope-mcp`: an MCP server + skill project that lets AI agents use oscilloscopes.
+This repository is `scopebench-mcp`: an MCP server + skill project that lets AI agents use oscilloscopes.
 
 ## Project Goal
 
@@ -95,8 +95,8 @@ Downloaded vendor PDFs/CHM files may be stored under `.private/docs/vendor/` for
 - `docs/ultra_sigma_ni_visa_notes.md` - Windows/NI-VISA notes
 - `docs/hardware_smoke_tests.md` - manual hardware validation steps
 - `docs/vendor_references.md` - public-safe vendor reference notes
-- `src/scope_mcp/drivers/rigol_dho804d_visa.py` - imported working DHO804D USB/VISA helper
-- `skill/scope-mcp/SKILL.md` - skill draft
+- `src/scopebench_mcp/drivers/rigol_dho804d_visa.py` - imported working DHO804D USB/VISA helper
+- `skill/scopebench-mcp/SKILL.md` - skill draft
 
 Local-only handoff notes, commercial notes, and downloaded vendor manuals may exist under `.private/`. They are not part of the public repository.
 

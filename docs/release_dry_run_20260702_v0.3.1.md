@@ -6,7 +6,7 @@ tag pending.
 Planned tag:
 
 ```text
-scope-mcp-v0.3.1
+v0.3.1
 ```
 
 ## Scope
@@ -36,7 +36,7 @@ scope-mcp-v0.3.1
 Final local wheel:
 
 ```text
-.private/builds/v0.3.1-final-20260702/scope_mcp-0.3.1-py3-none-any.whl
+.private/builds/v0.3.1-final-20260702/scopebench_mcp-0.3.1-py3-none-any.whl
 SHA256 E3DB45EADDA126DE9193CFEDD2CF097FFC80E97EF687CB39BCA7DB2653B88C3E
 ```
 
@@ -60,10 +60,10 @@ The DHO804D was tested through an official MCP SDK client and a fresh
 candidate-wheel stdio server. No direct handler, driver, SCPI, or internal
 hardware test script was used.
 
-- USB discovery and identity matched serial `DHO8N282100201`, firmware
+- USB discovery and identity matched serial `YOUR_SCOPE_SERIAL`, firmware
   `00.01.05`.
 - `scope_network_status` read connected manual LAN at `192.168.42.3/24`, MAC
-  `00:19:AF:9E:BE:98`, then verified the same serial over raw SCPI port `5555`.
+  `YOUR_SCOPE_MAC`, then verified the same serial over raw SCPI port `5555`.
   No LAN write or `:LAN:APPLy` was sent.
 - One session authorization covered AUTO and the subsequent low-voltage
   workflow without per-call prompting.
@@ -128,4 +128,4 @@ inferred and does not block this release.
 ## Release Actions Still Pending
 
 1. Review and commit the consumer-retest documentation.
-2. Create annotated tag `scope-mcp-v0.3.1` at the documentation-closure commit.
+2. Create annotated tag `v0.3.1` at the documentation-closure commit.

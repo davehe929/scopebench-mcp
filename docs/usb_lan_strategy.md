@@ -1,6 +1,6 @@
-﻿# USB And LAN Strategy
+# USB And LAN Strategy
 
-`scope-mcp` should treat USB and LAN as transports under the same RIGOL SCPI driver.
+`scopebench-mcp` should treat USB and LAN as transports under the same RIGOL SCPI driver.
 
 ```text
 MCP tool

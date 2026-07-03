@@ -23,6 +23,7 @@ docs/vendor/
 # Local environment
 .env
 .env.*
+.codex/
 
 # OS/editor
 .DS_Store

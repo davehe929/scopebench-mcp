@@ -1,8 +1,8 @@
-﻿# Product Scope
+# Product Scope
 
 ## One-Sentence Positioning
 
-`scope-mcp` lets AI agents use oscilloscopes through MCP: connect, configure, acquire waveforms, and return structured measurement evidence.
+`scopebench-mcp` lets AI agents use oscilloscopes through MCP: connect, configure, acquire waveforms, and return structured measurement evidence.
 
 ## Initial Target
 
@@ -27,7 +27,7 @@ Keep the project scoped to oscilloscopes. Do not turn it into a generic AI lab p
 
 ## Open Source Notes
 
-Repository/package name: `scope-mcp`.
+Repository/package name: `scopebench-mcp`.
 
 Suggested tagline:
 

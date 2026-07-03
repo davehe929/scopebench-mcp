@@ -8,11 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from scope_mcp.tool_handlers import (
+from scopebench_mcp.tool_handlers import (
     scope_webcontrol_capture,
     scope_webcontrol_input,
 )
-from scope_mcp.webcontrol_browser import (
+from scopebench_mcp.webcontrol_browser import (
     BrowserPanelCapture,
     BrowserPanelInteraction,
     validate_webcontrol_action,
