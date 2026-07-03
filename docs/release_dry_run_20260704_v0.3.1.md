@@ -187,7 +187,8 @@ under `.private/releases/scopebench-mcp-v0.3.1/`:
 
 ## Remaining Release Work
 
-Tag decision complete: public tag `v0.3.1` points to commit `865eb5f`.
+Tag decision complete: public tag `v0.3.1` is the final public release tag
+and points to the release commit containing this audit.
 
 1. Push the public repository branch and tag.
 2. Publish or upload the package artifacts from the release bundle.
