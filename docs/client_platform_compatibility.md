@@ -73,9 +73,14 @@ the optional browser-rendered WebControl capture: synchronous Playwright ran on
 the MCP asyncio-loop thread. v0.3.1 moves browser capture/input work to a worker
 thread and adds a server-boundary regression test. A fresh candidate-wheel MCP
 server passed read-only DHO804D WebControl capture on 2026-07-02 through the
-installed Edge channel without the former event-loop error. A refreshed
-CodeBuddy consumer retest remains useful but is not required to establish the
-server-side scheduling fix.
+installed Edge channel without the former event-loop error.
+
+Standalone v0.3.1 consumer retests then passed in Qoder and CodeBuddy on
+2026-07-03. Each registered 24 tools, discovered and verified LAN through
+`scope_network_status`, used one session authorization for AUTO and evidence
+capture, restored the baseline, and captured WebControl through Edge without
+the v0.3.0 error. Antigravity could not be rerun for v0.3.1; its successful
+v0.3.0 hardware workflow remains the latest evidence for that client.
 
 ## Platform And Hardware Boundary
 

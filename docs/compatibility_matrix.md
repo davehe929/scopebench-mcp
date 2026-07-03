@@ -18,6 +18,23 @@ USB resource: USB0::0x1AB1::0x044D::DHO8N282100201::INSTR
 
 ## Validation Log
 
+### 2026-07-03 - v0.3.1 Qoder And CodeBuddy Consumer Retest
+
+Standalone wheel + Skill bundles were installed into fresh client-specific
+environments without repository context. Qoder and CodeBuddy each registered
+24 tools and completed formal stdio MCP hardware workflows covering USB
+identity, read-only USB-to-LAN bootstrap, one-session-authorized AUTO,
+CH1/CH2 measurements near `1.000 kHz` and `2.96 Vpp`, 1000-point evidence,
+baseline restoration, and read-only Edge WebControl capture.
+
+Archived evidence contains 10 Qoder files and 6 CodeBuddy files. Every waveform
+CSV has 1000 samples plus its header; metadata identifies the expected DHO804D
+serial, and both WebControl reports are read-only. Qoder explicitly recorded no
+front-panel error; CodeBuddy's report marked the overall run PASS but left its
+final operator-observation field pending. The operator confirmed both tests
+were OK. Antigravity could not be repeated on v0.3.1, so only its earlier
+v0.3.0 pass is claimed.
+
 ### 2026-07-02 - v0.3.1 Formal MCP Gate
 
 Validated the `0.3.1` candidate through an official MCP SDK client and a fresh

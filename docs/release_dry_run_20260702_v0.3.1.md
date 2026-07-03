@@ -78,6 +78,35 @@ hardware test script was used.
 - The operator reported no front-panel remote-command execution error or other
   instrument error during the consolidated workflow.
 
+## Standalone Consumer Retest — 2026-07-03
+
+Fresh standalone v0.3.1 wheel + Skill bundles were installed without repository
+context in Qoder and CodeBuddy. Both used new client-specific virtual
+environments and restarted stdio MCP processes.
+
+Both clients confirmed:
+
+- artifact hashes and package version `0.3.1`
+- the updated Skill and exactly 24 registered tools
+- the canonical `scope_measure` enum and `scope_network_status` schema
+- USB identity plus read-only LAN discovery at `192.168.42.3:5555` with a
+  matching serial
+- one session authorization followed by uninterrupted AUTO, measurement,
+  capture, restoration, and read-only WebControl workflows
+- CH1/CH2 at `1.000 kHz` and about `2.96 Vpp`
+- 1000-point waveform and screen evidence with baseline restoration
+- read-only Edge WebControl capture at `1024 x 600` without the v0.3.0 asyncio
+  error
+- no source-repository access or direct handler/driver calls
+
+Qoder explicitly recorded no front-panel error. CodeBuddy marked the overall
+retest PASS, although its report left the final operator-observation field
+unfilled. The operator confirmed both client tests were OK.
+
+Antigravity could not be rerun for v0.3.1. Its v0.3.0 wheel + Skill hardware
+workflow had already passed; the missing v0.3.1 repeat is recorded rather than
+inferred and does not block this release.
+
 ## Public-Tree Hygiene
 
 - No tracked `.private` content or generated capture evidence exists.
@@ -98,7 +127,5 @@ hardware test script was used.
 
 ## Release Actions Still Pending
 
-1. Review and commit the tracked v0.3.1 changes.
-2. Recreate standalone consumer bundles from the final wheel and canonical
-   Skill.
-3. Create annotated tag `scope-mcp-v0.3.1` only after the release commit.
+1. Review and commit the consumer-retest documentation.
+2. Create annotated tag `scope-mcp-v0.3.1` at the documentation-closure commit.

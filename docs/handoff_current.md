@@ -77,6 +77,16 @@ with SHA256
 Its runtime Python digest matches the hardware-tested candidate exactly. See
 `docs/release_dry_run_20260702_v0.3.1.md` for the release gate.
 
+Fresh standalone v0.3.1 consumer retests passed in Qoder and CodeBuddy on
+2026-07-03. Both registered 24 tools and completed USB-to-LAN discovery, AUTO,
+measurement/evidence, restoration, and read-only Edge WebControl through formal
+MCP without repository context. Qoder explicitly recorded no front-panel
+error; CodeBuddy marked the overall test PASS but left that one report field
+pending. The operator confirmed both tests were OK. Antigravity v0.3.1 was not
+available for retest; do not upgrade its verified claim beyond the earlier
+v0.3.0 pass. The remaining release action is the documentation closure commit
+and annotated `scope-mcp-v0.3.1` tag.
+
 Do not touch real hardware until the user explicitly confirms that the scope
 is powered and connected. Preserve the existing task loop and show change/test
 summaries before every commit.

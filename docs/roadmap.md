@@ -376,6 +376,10 @@ workflows before adding another instrument feature.
   - observed setup friction justifies client-specific consumer instructions;
     generate refreshed standalone bundles from the v0.3.1 wheel after hardware
     validation rather than modifying the already-tested v0.3.0 artifacts
+  - v0.3.1 status: Qoder and CodeBuddy standalone retests passed on 2026-07-03
+    with 24 tools, USB-to-LAN identity, AUTO, evidence/restoration, and Edge
+    WebControl; Antigravity v0.3.1 retest was unavailable and remains explicitly
+    unverified rather than inferred from its successful v0.3.0 run
 - Add a read-only `scope_network_status` MCP tool for unattended USB-to-LAN
   bootstrap:
   - open an explicitly targeted USB instrument and verify its identity

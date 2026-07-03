@@ -70,3 +70,10 @@ Formal DHO804D testing through a fresh candidate-wheel stdio MCP server passed:
 Playwright-managed Chromium binaries remain version-specific. Install them from
 the same Python environment with `playwright install chromium`, or explicitly
 select a supported installed browser channel such as `msedge`.
+
+Final standalone consumer retests passed in Qoder and CodeBuddy on 2026-07-03.
+Both clients loaded the v0.3.1 wheel and Skill without repository context,
+registered 24 tools, verified USB-to-LAN identity, completed AUTO plus evidence
+and restoration under one session authorization, and captured read-only
+WebControl through Edge. Antigravity v0.3.1 was not rerun; its prior v0.3.0 pass
+is preserved without upgrading that claim.
